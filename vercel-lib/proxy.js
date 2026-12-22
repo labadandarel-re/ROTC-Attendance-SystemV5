@@ -67,7 +67,7 @@ export async function proxyPhpApi(req, res) {
   if (!['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'].includes(String(req.method || '').toUpperCase())) {
     return sendJson(res, 405, 'Method not allowed.');
   }
-  const rawParts = req.query?.path;
+ const rawParts = req.query?.path ?? req.query?.['...path'];
   const parts = Array.isArray(rawParts) ? rawParts : typeof rawParts === 'string' ? [rawParts] : [];
   if (parts.length !== 1 || !/^[a-z0-9-]+\.php$/i.test(parts[0])) return sendJson(res, 404, 'Unknown ROTC API endpoint.');
   let base;
