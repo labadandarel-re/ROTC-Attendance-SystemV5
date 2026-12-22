@@ -1,0 +1,13 @@
+ADSSU ROTC V5.3 - SAFE RESTORE GUIDE
+
+This guide is for recovery of the existing PHP/MariaDB installation. Never restore a backup over a live database without a separate verified backup and an approved recovery plan.
+
+1. Stop Apache before replacing the application files.
+2. Keep the current folder as a backup. Restore the previous rotc-backup-v5.3-* website folder if the app-file deployment needs to be rolled back.
+3. Restore the SQL backup only into a NEW empty database for a test. The full backup can include DROP TABLE statements and must not be imported into the current live database merely to upgrade the code.
+4. Restore the uploads folder and the exact original C:\xampp\rotc-private\cadet-qr.key file. Do not generate a replacement key. Permanent QR tokens depend on this exact key.
+5. Start MySQL and Apache, point the PHP configuration to the intended database, and test login and the QR card before reopening training attendance.
+6. For an offline attendance restore test, confirm the three V5.3 event columns and unique idempotency index exist. If needed, run the additive migration with a database administrator after a backup.
+7. Test restoration in a separate database before relying on a production restore.
+
+Do not publish SQL backups, cadet photos, password hashes, or the private QR key to GitHub or the public web root.

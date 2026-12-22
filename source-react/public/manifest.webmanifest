@@ -1,0 +1,15 @@
+{
+  "name": "ADSSU ROTC Attendance Management",
+  "short_name": "ADSSU ROTC",
+  "description": "ADSSU ROTC attendance and cadet management with offline attendance queue.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#151b10",
+  "theme_color": "#151b10",
+  "icons": [
+    { "src": "./icons/adssu-rotc-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/adssu-rotc-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

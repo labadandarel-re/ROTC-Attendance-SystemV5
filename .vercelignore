@@ -1,0 +1,14 @@
+# The PHP/MariaDB application is hosted separately. Do not upload its tree,
+# user uploads, or private deployment material to Vercel.
+rotc/**
+node_modules/**
+dist/**
+tests/**
+scripts/**
+docs/**
+*.zip
+*.sql
+*.sql.gz
+.env
+.env.*
+!.env.example

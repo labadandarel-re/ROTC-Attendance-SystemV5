@@ -1,0 +1,61 @@
+ADSSU ROTC MANAGEMENT SYSTEM V5.3.2
+UX/UI REDESIGN VERIFICATION REPORT
+Report date: 22 December 2026
+Release status: SOURCE UPDATE WITH AUTOMATED REGRESSION CHECKS; NOT YET A VERIFIED PRODUCTION DEPLOYMENT
+
+1. REDESIGN SCOPE
+- Added a unified responsive React styling layer for the existing application screens.
+- Preserved the Army-inspired olive, khaki, and brass palette, with light and dark theme tokens.
+- Refined the application shell, desktop sidebar, page headings, cards, metrics, buttons, form controls, tables, notices, loading/empty states, scanner layout, cadet portal, announcements, and reports presentation.
+- Added a truthful mobile-header indicator for connected, checking, offline, and offline-access states.
+- Added role-aware bottom navigation for phone/tablet widths and retained access to secondary navigation through the More entry/drawer.
+- Improved small-screen table presentation, safe-area spacing, landscape layout, keyboard focus visibility, and reduced-motion behavior.
+- Left the ID-card print stylesheet/artwork separate from the shared redesign layer.
+- Updated the PWA shell cache version so newly built application assets can be precached. The existing private cadet-photo cache name was retained.
+- Updated package metadata and documentation to V5.3.2.
+
+2. AUTOMATED VALIDATION COMPLETED
+- JavaScript unit tests: 9 passed, 0 failed (`npm test`, Node v22.16.0 in this validation environment).
+- PHP regression suite: all configured scripts passed (`npm run test:php`), including attendance, schema safety, imports/exports, officer access, permanent QR, credential policy, audit fixes, offline queue/sync checks, and V5.3.2 redesign checks.
+- The V5.3.2 redesign regression file passed all 10 checks.
+- The V5.3.1 responsive UI regression checks also passed.
+- CSS syntax parsing completed with 0 parser errors (174 top-level rules).
+- A source parser validation of the JavaScript/JSX/TypeScript source set completed with 0 syntax diagnostics across 35 files.
+- Existing test coverage confirms permanent QR tokens are not rotated by opening the ID card or cadet portal, and offline attendance remains based on IndexedDB queueing and server-side revalidation.
+- ZIP archive integrity is checked separately after packaging.
+
+3. PRESERVATION / NON-GOALS
+- No MariaDB database was connected, migrated, imported, dropped, or modified during this UI redesign.
+- PHP endpoint contracts and the existing MySQL/MariaDB integration were not intentionally changed.
+- Permanent QR signing logic and the offline attendance queue implementation were not intentionally changed.
+- The private cadet-photo cache name was deliberately retained to avoid evicting existing offline photo assets.
+- This package does not perform a MariaDB-to-Supabase/PostgreSQL migration and does not publish to the user's GitHub, Vercel, or Supabase accounts.
+
+4. NOT COMPLETED IN THIS ENVIRONMENT
+- A fresh Vite production build was not completed here. This environment has Node.js v22.16.0, while the package pins Node.js 26.x; the required dependency installation could not be completed in this environment.
+- The Windows PowerShell installer/verifier was not executed on the user's PC.
+- No live connection to the user's XAMPP server or `adssu_rotc_v3` database was made.
+- No physical-device testing was performed for camera access, phone/tablet layout, airplane-mode scanning, reconnection, background sync, or photo caching.
+- No authenticated production deployment to GitHub or Vercel was performed.
+
+5. REQUIRED VALIDATION ON THE WINDOWS PC
+From the extracted project root (the directory that contains package.json), using Node.js 26.x:
+  node -v
+  npm ci
+  npm test
+  npm run test:php
+  npm run build
+  npm run dev
+
+Start XAMPP Apache and MySQL before testing the Vite development proxy. Open `http://localhost:5173/`.
+
+Test Admin/S1, Attendance Officer, and Cadet accounts at phone, tablet, and desktop widths. Check light/dark themes, navigation, forms, data tables, scanner, cadet portal, and ID-card printing. For offline acceptance, prepare an authorized training session online, disconnect the device, test queued scans using a non-production test session, reconnect, and verify server-side synchronization and conflict handling.
+
+6. DATA SAFETY
+Before any XAMPP installation, back up:
+- MariaDB database `adssu_rotc_v3`.
+- `C:\xampp\htdocs\rotc`.
+- Cadet uploads/photos.
+- `C:\xampp\rotc-private\cadet-qr.key`.
+
+Do not import a fresh-install SQL file into the existing database. Keep the current working site as a rollback copy until the Windows build, live test, and installer verification all pass.

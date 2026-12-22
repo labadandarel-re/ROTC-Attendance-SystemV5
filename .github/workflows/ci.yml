@@ -1,0 +1,56 @@
+name: ADSSU ROTC V5.3.3 CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  test-build:
+    name: Source tests, PHP checks, and production build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo, pdo_mysql, mbstring
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run frontend unit tests
+        run: npm test
+
+      - name: Run PHP feature and schema-safety tests
+        run: npm run test:php
+
+      - name: Check PHP syntax
+        run: find rotc/api -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Build frontend into Vercel / PHP bridge output
+        run: npm run build
+
+      - name: Upload production frontend output for review (no deployment)
+        uses: actions/upload-artifact@v4
+        with:
+          name: adssu-rotc-v5.3.3-build
+          path: |
+            dist/
+            rotc/
+          if-no-files-found: error
+          retention-days: 14

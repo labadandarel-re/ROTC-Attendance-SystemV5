@@ -1,0 +1,17 @@
+node_modules/
+.vercel/
+dist/
+rotc/uploads/**
+!rotc/uploads/cadet-photos/
+!rotc/uploads/cadet-photos/.htaccess
+.env
+.env.*
+!.env.example
+*.sql
+!docs/fresh-install-only/FRESH-INSTALL-ONLY-DO-NOT-IMPORT-ON-EXISTING-DATABASE.sql
+!docs/migrations/*.sql
+*.sql.gz
+*.zip
+npm-debug.log*
+.DS_Store
+Thumbs.db

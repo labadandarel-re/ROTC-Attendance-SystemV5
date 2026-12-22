@@ -1,0 +1,200 @@
+ADSSU ROTC ATTENDANCE SYSTEM
+FINAL TACTICAL COMMAND IMPLEMENTATION REPORT
+Direction A: Tactical Dark + Outdoor Daylight
+
+BASE AND SCOPE
+----------------
+Working base: ADSSU-ROTC-PHASE1-TACTICAL.zip
+Original comparison base: ADSSU-ROTC-SYSTEM-tactical-style.zip
+Framework: React 18 + Vite 6, JavaScript/JSX, plain CSS
+Backend: Existing PHP + MariaDB integration retained
+
+Phases 2, 3, and 4 were completed on top of the Phase 1 package. Phase 1 files
+were retained; no rollback to the pre-Phase-1 project was performed.
+
+PHASE 2 — LOGIN AND CADET PORTAL
+---------------------------------
+Modified:
+- source-react/src/components/Login.jsx
+- source-react/src/components/CadetPortal.jsx
+
+Highlights:
+- Applied the Tactical Command framing and reusable TacticalCard component.
+- Preserved the single server-driven login form and authentication request.
+- Preserved password visibility and username-remembering behavior; added a
+  Caps Lock indicator.
+- Styled the cadet profile, training schedule, attendance summary, and QR area.
+- Preserved the existing permanent QR data flow and high-contrast white QR area.
+- No QR token regeneration or refresh control was added.
+- Reused the existing PhilippineClock component; it was not modified.
+
+PHASE 3 — FIELD OPERATIONS AND CORE MANAGEMENT
+------------------------------------------------
+Modified:
+- source-react/src/components/Dashboard.jsx
+- source-react/src/components/Scanner.jsx
+- source-react/src/components/Cadets.jsx
+- source-react/src/components/IDCardModal.jsx
+- source-react/src/components/Records.jsx
+- source-react/src/components/Reports.jsx
+
+Highlights:
+- Added tactical dashboard cards, KPI styling, platoon readiness meters,
+  attendance tables, and recent scan presentation using live dashboard data.
+- Added scanner frame and scan-laser styling without changing camera, QR,
+  audio, photo verification, or offline queue logic.
+- Harmonized roster, filter, import-preview, and action layouts while retaining
+  the existing mobile table data-label attributes and mobile card behavior.
+- Styled the ID card modal without editing idcard.css or changing print layout.
+- Removed the existing manual "Load permanent QR again" error-state button;
+  reopening the ID card retries the existing read-only QR load. No token
+  refresh or regeneration endpoint was introduced.
+- Replaced browser alert/confirm/prompt feedback and confirmation flows with
+  the shared in-app dialog where those calls existed.
+- Preserved existing record correction reasons and API request payloads.
+
+PHASE 4 — SECONDARY VIEWS, SHARED PRIMITIVES, AND CSS
+------------------------------------------------------
+Modified secondary views:
+- source-react/src/components/CorrectionRequests.jsx
+- source-react/src/components/Schedules.jsx
+- source-react/src/components/Platoons.jsx
+- source-react/src/components/Announcements.jsx
+- source-react/src/components/AttendanceOfficers.jsx
+- source-react/src/components/SystemTools.jsx
+- source-react/src/components/AccountSecurity.jsx
+
+Modified shared UI primitives:
+- source-react/src/components/PageHead.jsx
+- source-react/src/components/Notice.jsx
+- source-react/src/components/Status.jsx
+- source-react/src/components/Empty.jsx
+- source-react/src/components/Pager.jsx
+- source-react/src/components/SearchBox.jsx
+- source-react/src/components/ThemeToggle.jsx
+- source-react/src/components/Icon.jsx
+
+Modified stylesheet:
+- source-react/src/tactical-skin.css
+
+New shared component:
+- source-react/src/components/ActionDialog.jsx
+
+Highlights:
+- Added consistent tactical view and table styling hooks while retaining
+  existing component exports and legacy class hooks.
+- Added a shared accessible in-app dialog for confirmations, reason entry,
+  and information notices, including Escape handling, focus containment, and
+  focus return.
+- Removed window.alert(), window.confirm(), and window.prompt() calls from
+  source-react/src.
+- Added light-theme refinements, mobile behavior, focus-visible treatment,
+  reduced-motion support, progress styles, and 44px action targets.
+- Kept both theme palettes in the existing global CSS token system.
+
+PHASE 5 — DIFF AND GUARDRAIL AUDIT
+-----------------------------------
+- Compared the completed workspace against the Phase 1 ZIP and the original
+  pre-Phase-1 project.
+- The Phase 1 carryover was retained: source-react/index.html,
+  source-react/src/App.jsx, source-react/src/tactical-skin.css, and the new
+  source-react/src/components/TacticalCard.jsx.
+- Since the Phase 1 ZIP: 24 existing files modified; 1 new file added;
+  0 files removed; 0 unexpected paths changed.
+- 66 protected files/paths were compared byte-for-byte against the Phase 1
+  base. All were identical. This includes backend PHP, SQL, proxy/deployment
+  files, core API/offline/QR/photo/time/import modules, PhilippineClock.jsx,
+  idcard.css, public service-worker/PWA assets, templates, main.jsx, and tests.
+- No requested Phase 2–4 component filenames were missing or skipped.
+
+AUTOMATED AND STATIC VERIFICATION
+-----------------------------------
+JavaScript tests:
+- npm test
+- Result: 9 passed, 0 failed.
+
+PHP regression tests:
+- npm run test:php
+- Result: all 16 PHP test scripts in the project test chain passed.
+
+Syntax and source checks:
+- TypeScript compiler parser: 37 JavaScript, JSX, and TypeScript source files
+  parsed successfully, with zero syntax diagnostics.
+- Relative source imports: all checked imports resolve to existing files.
+- CSS parser: index.css, ui-redesign.css, tactical-skin.css, and idcard.css
+  parsed without CSS syntax errors.
+- CSS import order in main.jsx remains:
+  index.css -> idcard.css -> ui-redesign.css -> tactical-skin.css.
+- Exactly one .skip-link remains, targeting #main-content.
+- All three authenticated role shells retain the .tac class (admin,
+  attendance_officer, and cadet).
+- aria-label="Quick navigation" and .mobile-dock-item hooks remain present.
+- No Tailwind directives/CDN, App.tsx, or .tsx files were introduced.
+- No window.alert(), window.confirm(), or window.prompt() calls remain in
+  source-react/src.
+- No QR refresh/regenerate control was added; the existing ID-card retry
+  control was removed.
+- Login remains a single server-determined sign-in form with no role tabs,
+  demo QR-login modal, or fake access-granted modal.
+- Existing tests and protected core logic were not modified.
+
+BLOCKED / NOT RUN
+------------------
+Production build:
+- npm run build was attempted but is BLOCKED in this environment.
+- npm ci timed out on repeated attempts before installing Vite. The environment
+  could not complete dependency downloads (network/DNS access was unavailable).
+- Available Node runtime: v22.16.0.
+- package.json specifies Node 26.x, and the locked @zxing/library version
+  declares Node >=24. Vite was therefore unavailable at the build command.
+- The build did not pass; no successful production build is claimed.
+
+Browser-level visual checks:
+- A real browser run at 390px and manual visual comparison in both themes were
+  not available in this environment. Responsive CSS rules and the existing
+  PHP responsive UI regression assertions passed, but zero horizontal overflow
+  was not independently measured in a browser.
+
+LOCAL BUILD CHECK
+------------------
+Run locally with the project's specified Node 26 runtime and working network:
+
+  node -v
+  npm ci
+  npm run build
+  npm test
+  npm run test:php
+
+FINAL STATUS
+-------------
+Phases 2–5 are implemented and packaged. JavaScript tests, PHP regression
+suite, syntax parsing, relative import checks, CSS parsing, and protected-file
+diffs passed. The production build and browser-level viewport/theme checks
+remain explicitly unverified for the environment reasons above.
+
+
+FOLLOW-UP PHOTO PREVIEW HOTFIX — 2026-12-22
+-------------------------------------------
+Modified after the original final package:
+- source-react/src/components/CadetPortal.jsx
+
+Finding and fix:
+- The Cadet Portal stored the database-relative photo_path directly as the
+  image preview URL after loading/saving a photo. Direct static access to the
+  uploads folder is intentionally denied by the application's .htaccess.
+- The portal now resolves saved photos through the authenticated
+  /api/cadet-photo.php endpoint (Vite proxy in development; app-relative API
+  endpoint in XAMPP production or the configured media proxy).
+- The endpoint requires a valid session and enforces cadet ownership. No API
+  payload, backend PHP, SQL, photoUtils.js, or photo access policy was changed.
+
+Hotfix verification:
+- TypeScript parser: all JS/JSX/TS source files parsed successfully.
+- JavaScript tests runnable in Node v22.16.0: 7 passed, 0 failed.
+- philippineTime.test.js: blocked because Node v22.16.0 does not load the
+  imported .ts module directly in this test invocation.
+- PHP regression tests: all 16 scripts passed.
+- Production Vite build: still blocked because Vite dependencies are absent
+  after dependency-install network timeouts.
+- Live photo upload/retrieval against XAMPP/MariaDB was not available here;
+  the authenticated endpoint flow still needs an on-device test.

@@ -1,0 +1,35 @@
+ADSSU ROTC MANAGEMENT SYSTEM V5.3.3
+SCANNER VERIFICATION + CADET PHOTO FIXES
+
+WHAT CHANGED
+1. QR scan verification is now rendered directly above the scanner workspace, not below the camera/manual-entry controls.
+2. After a scan result, the screen automatically scrolls the verification card into view only when it is outside the viewport.
+3. The verification card distinguishes QR identity verification from attendance acceptance:
+   - QR VERIFIED · IN/OUT RECORDED
+   - QR VERIFIED · PENDING SYNC
+   - QR VERIFIED · DUPLICATE IGNORED
+   - QR VERIFIED · ATTENDANCE NOT RECORDED
+   - QR SCAN NOT VERIFIED
+4. The selected IN or OUT action remains explicit. The scanner does not switch directions automatically.
+5. The selected session's attendance open/close window is shown in Philippine Time. The default session chooser prefers an active window, then the nearest upcoming window.
+6. A recognized QR whose attendance attempt is rejected because the window is closed is still identified, but the screen clearly says attendance was NOT recorded. The server time-window rule is not bypassed.
+7. Authenticated cadet-photo delivery now accepts supported legacy and current generated filename formats, while keeping realpath confinement and image MIME validation.
+8. ID-card photo verification now reports useful HTTP/API/content-type errors. If the server saved a photo but browser verification fails, the saved server path is retained and card printing remains disabled until the image loads successfully.
+
+SAFE UPDATE NOTES
+- This package is built on the current V5.3.2 redesigned source and retains the existing PHP/MariaDB API, permanent QR-token behavior, and IndexedDB offline attendance flow.
+- No production database was accessed or migrated while preparing this package.
+- Back up adssu_rotc_v3, C:\\xampp\\htdocs\\rotc, uploads, and C:\\xampp\\rotc-private\\cadet-qr.key before installing.
+- Do not import a fresh-install SQL file into the existing database.
+- Keep PHP photo storage protected. Do not remove uploads/cadet-photos/.htaccess.
+
+INSTALLATION PREVIEW
+1. Extract the ZIP. package.json is at the extracted folder root.
+2. In PowerShell, run: Test-Path .\\package.json (expected: True).
+3. Run: npm ci
+4. Run: npm test
+5. Run: npm run test:php
+6. Run: npm run build
+7. Only after successful checks and backups, follow INSTALL-FINAL-V5.3.bat / INSTALL-FINAL-V5.3.ps1.
+
+The project targets Node.js 26.x. Do not install this release over the live website without a verified backup.

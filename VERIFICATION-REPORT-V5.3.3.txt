@@ -1,0 +1,35 @@
+ADSSU ROTC MANAGEMENT SYSTEM V5.3.3
+VERIFICATION REPORT
+
+Release scope:
+- Immediate QR scan verification card above scanner controls.
+- Automatic scroll to the result only when outside the visible area.
+- Clear distinction between QR identity verified and attendance actually recorded.
+- Explicit IN/OUT direction remains selected; no automatic direction switching.
+- Attendance-window status shown in Philippine Time.
+- Default session selection prefers an attendance window currently open, then the nearest upcoming window.
+- Closed attendance windows remain enforced by the server; no time-rule bypass is introduced.
+- Cadet photo API supports current and legacy filename formats while retaining authenticated access, path confinement, and raster-image validation.
+- ID-card photo UI displays actual HTTP/API/content-type errors and preserves a server-saved path if browser image verification fails.
+- Existing permanent QR token, offline IndexedDB queue, PHP/MariaDB backend contract, and photo cache identifier are retained.
+
+AUTOMATED CHECKS COMPLETED IN THE EDITING ENVIRONMENT
+- JavaScript unit tests: 9 passed, 0 failed (`npm test`).
+- PHP regression scripts: 16 completed successfully (`npm run test:php`), including the new 12-check scanner/photo regression test.
+- PHP syntax: 40 PHP API/test files passed `php -l`.
+- JavaScript/JSX/TypeScript syntax parse: 34 files parsed with no TypeScript transpile diagnostics.
+- Unified redesign CSS: 0 tinycss2 parse errors.
+- ZIP archive integrity: verified with `unzip -t`.
+- Archive layout: package.json and package-lock.json are at the archive root; no extra wrapper folder.
+
+NOT COMPLETED / REQUIRES WINDOWS USER TESTING
+- A fresh Vite production build was not run in this editing environment. The installed Node runtime here is 22.x, while this project targets Node.js 26.x.
+- `npm ci` with Node 26 and `npm run build` must be run on the user's Windows PC.
+- No live connection was made to XAMPP, MariaDB `adssu_rotc_v3`, or the user's actual uploads folder.
+- Camera hardware, printed cadet QR cards, protected photo serving, phone/tablet behavior, offline airplane-mode scanning, and reconnect synchronization require live testing.
+- No GitHub, Vercel, or Supabase deployment was performed.
+
+SAFETY
+- No production database rows were modified during this update.
+- The application still rejects attendance outside the configured session window.
+- Back up the database, web root, uploads, and permanent QR signing key before local installation.

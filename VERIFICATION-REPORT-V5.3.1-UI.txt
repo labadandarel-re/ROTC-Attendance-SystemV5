@@ -1,0 +1,45 @@
+ADSSU ROTC MANAGEMENT SYSTEM V5.3.1
+RESPONSIVE REACT UI UPDATE - VERIFICATION REPORT
+Report date: 22 December 2026
+Status: SOURCE AND REGRESSION CHECKS PASSED; NODE 26 PRODUCTION BUILD STILL REQUIRED
+
+UI CHANGES
+- Role-aware fixed bottom navigation on small screens for Admin, Attendance Officer, and Cadet roles.
+- Existing sidebar remains available through the More entry.
+- Responsive layout refinements for phone, tablet, and desktop widths.
+- Safe-area support for mobile devices with notches and gesture navigation.
+- Larger mobile form/button touch targets and improved small-screen table cards.
+- Lazy-loaded major React screens with an accessible Suspense loading state.
+- Vite build manifest enabled; service worker precaches first-party route chunks and styles for installed PWA offline use.
+- Preserved existing Army olive/khaki/brass theme, PHP API, MariaDB integration, attendance logic, and permanent QR design.
+
+CHECKS COMPLETED IN THIS WORKSPACE
+- Node unit tests: 9 passed, 0 failed.
+- PHP regression scripts: 14 passed, 0 failed, including V5.3.1 UI checks.
+- JavaScript syntax checks: passed for project source files and service worker.
+- TypeScript parser check of JSX/TSX source: no diagnostics.
+- CSS parser: 480 top-level rules, 0 parse errors.
+- JSON parsing: package.json, package-lock.json, Vercel config, and PWA manifest passed.
+- ZIP integrity check: passed (`unzip -t` reported no compressed-data errors).
+
+PRODUCTION BUILD LIMITATION
+- A fresh Vite production build was not performed in this workspace.
+- This workspace has Node.js 22.16.0, while this project declares Node.js 26.x in package.json and .nvmrc.
+- A clean dependency installation was attempted, but npm registry access timed out in this workspace.
+- JSX was parser-checked, but only the user's Windows Node 26 environment can complete the required npm install and npm run build for this package.
+
+NOT TESTED HERE
+- Windows PowerShell installer execution.
+- Live XAMPP/MariaDB database connection or live attendance data.
+- Physical phone/tablet screenshots and camera hardware.
+- Actual airplane-mode scanning, reconnect synchronization, and browser storage persistence on a physical device.
+- GitHub Actions or Vercel deployment.
+
+REQUIRED USER-SIDE ACCEPTANCE
+From the extracted project root on the Windows PC with Node.js 26.x:
+  npm install
+  npm test
+  npm run test:php
+  npm run build
+
+Then test the local Vite UI at phone and desktop widths against the existing XAMPP API before installing into htdocs or deploying. Back up the database, uploads, current web folder, and exact QR signing key before any installation. Do not import a fresh-install SQL file into the existing database.

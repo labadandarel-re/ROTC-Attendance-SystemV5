@@ -1,0 +1,66 @@
+ADSSU ROTC MANAGEMENT SYSTEM V5.3.0
+VERIFICATION REPORT
+Report date: 22 December 2026
+Release status: DEPLOYMENT CANDIDATE; PUBLIC PRODUCTION RELEASE NOT YET VERIFIED
+
+1. SOURCE BASELINE AND CHANGES
+- Baseline: ADSSU-ROTC-SYSTEM-v5.2-FINAL.
+- Added PWA support, offline attendance roster preparation, local QR-hash matching, IndexedDB queue, explicit IN/OUT queue validation, and server-side idempotent synchronization.
+- Improved first-install service-worker precaching so the generated app JavaScript, CSS, manifest, icons, and shell are stored before a connectivity loss.
+- Added sync attempts when the scanner opens online, on reconnection, focus, page-show, and tab visibility resume.
+- Preserved permanent HMAC QR tokens and legacy online QR compatibility. No QR rotation or reissue-on-open behavior was added.
+- Added protected cadet-photo API delivery and cache clearing on logout. Cached roster/session/profile data is removed at logout while the minimized pending attendance queue is retained.
+- Fixed a photo-cache name mismatch so scanner preloading, service-worker offline fallback, and logout cleanup use the same cache; added a regression test for this path.
+- Added GitHub Actions CI and a Vercel frontend-to-existing-PHP API proxy.
+- Updated runtime target to Node.js 26 LTS, which is supported by Vercel.
+
+2. AUTOMATED CHECKS COMPLETED
+- JavaScript unit tests: 9 passed, 0 failed, including three Vercel API proxy tests for invalid endpoints, rejected methods, and forwarding session cookies / CSRF headers.
+- PHP regression suite: all 13 scripts passed, including core V5.2 audit regressions, permanent QR, account/password policy, platoon assignment, and offline attendance checks.
+- PHP syntax: 39 PHP source/test files passed `php -l`.
+- JavaScript syntax checks: all 13 `.js` source files passed `node --check`. JSX compilation was not completed locally because the Vite/esbuild dependency install could not complete.
+- JSON parsing: package.json, package-lock.json, vercel.json, and PWA manifest passed.
+- Offline source checks confirm roster scoping, officer identity binding, UUID idempotency, QR-hash matching, local persistence, automatic foreground sync triggers, server revalidation, and logout cleanup.
+- Cached offline identity is cleared when the server explicitly rejects authentication (401/403); pending scan records remain available for the same officer to reauthenticate and sync. The offline queue stores only identifiers, direction, timestamp, UUID, and QR hash rather than a copied cadet profile.
+- Import/template integrity regression was updated to the V5.3 Excel and Word templates and passed.
+
+3. BUILD AND CHECKS NOT COMPLETED
+- Vite production build was NOT completed in this execution environment.
+- The available runtime was Node.js 22.16.0; this release is pinned to Node.js 26 LTS to match the installed dependencies and deployment target.
+- A clean `npm ci` was attempted, but this execution environment could not resolve/reach the package registry and the install timed out. Vite was therefore unavailable for `npm run build` here.
+- JSX compilation by Vite/esbuild was not completed locally. The included GitHub Actions workflow uses Node.js 26 and runs `npm ci`, unit tests, PHP tests, PHP lint, and `npm run build`; that workflow must pass before deployment.
+- Windows PowerShell installer/verifier scripts were reviewed but not executed on a Windows machine.
+- No live connection to the user's XAMPP installation or `adssu_rotc_v3` database was made.
+- No physical-device camera, airplane-mode, browser-storage persistence, reconnect/sync, or photo-cache test was performed.
+- No live SQL backup/restore drill was performed.
+- No repository push, GitHub Actions run, or Vercel deployment was performed.
+- The Vercel API bridge is tested locally with Node mocks; it has not been verified against a real external PHP host, DNS/TLS setup, or production session-cookie configuration. Vercel Functions also have request-body size limits (4.5 MB by default; a 20 MiB public-beta option has plan/runtime prerequisites).
+
+4. DATABASE AND RECORD SAFETY
+- The user's live database and XAMPP installation were not accessed or modified.
+- The installer does not import SQL, drop tables, truncate rows, or replace the permanent QR signing key.
+- The attendance API checks/adds offline columns and a unique idempotency index additively. If duplicate keys or insufficient DDL privileges prevent this, offline preparation/sync is disabled. Normal online attendance uses the pre-V5.3 insert shape and remains available.
+- Back up the MariaDB database, uploads, and exact original QR signing key before running the installer.
+- Keep the QR key outside the public web root and never regenerate it during an upgrade.
+
+5. OFFLINE ATTENDANCE LIMITATIONS
+- Offline operation requires the officer to sign in online, prepare an open session, and cache the eligible roster before connectivity is lost.
+- Current permanent QR values are verified offline using their cached SHA-256 token hashes. Legacy QR values that do not have a current SHA-256 hash in the prepared roster may remain usable online but may not be verifiable offline; check the offline-ready count before training.
+- Offline scan timestamps come from the device clock. The server sanity-checks the time, session window, roster, active cadet, current QR hash, and event sequence when synchronization occurs.
+- Background Sync is best-effort. Foreground retries occur on scanner startup, reconnect, focus, pageshow, and tab visibility resume. Keep the app open or reopen it online until the pending queue reaches zero.
+- Unsynchronized records reside in that browser profile's IndexedDB. Clearing site data, resetting/uninstalling the PWA, changing browser profiles, or losing the device before sync may permanently remove pending records.
+- Local offline identity is a convenience for the same previously authenticated officer on a trusted, screen-locked device; it is not a replacement for device security.
+
+6. DEPLOYMENT ARCHITECTURE
+- GitHub: repository-ready source and CI workflow included; not pushed to an account.
+- Vercel: frontend build and serverless API proxy included. The PHP/MariaDB application must be hosted separately on a publicly reachable HTTPS origin and configured through server-only `ROTC_PHP_APP_ORIGIN`.
+- Supabase: NOT integrated. No PostgreSQL schema, API rewrite, RLS policies, project URL, or credentials are included. Do not configure Supabase as the production database until a separate migration and parallel verification are completed.
+
+7. RELEASE GATE
+Before public production use:
+1) Run GitHub Actions with Node.js 26 and require a successful Vite build.
+2) Configure and test the external HTTPS PHP/MariaDB host and Vercel environment variables.
+3) Run the Windows installer only after separately backing up the live database, uploads, and QR key.
+4) Test login, role permissions, permanent QR, camera scanning, offline mode, reconnection sync, conflict review, imports, reports, and restore on real devices and a separate staging database.
+
+This archive is a source/deployment candidate, not an already published or production-verified service.
