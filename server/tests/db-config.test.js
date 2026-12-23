@@ -18,6 +18,7 @@ test('accepts Supabase transaction pooler and restricted app role on Vercel', ()
   assert.equal(config.max, 1);
   assert.equal(config.ssl.rejectUnauthorized, true);
   assert.equal(config.connectionTimeoutMillis, 10_000);
+  assert.equal(config.options, '-c search_path=rotc_v5_stage,public');
 });
 
 test('rejects direct or session pooler URLs on Vercel', () => {
@@ -48,4 +49,5 @@ test('allows local connection settings while retaining a safe pool default', () 
   });
   assert.equal(config.max, 1);
   assert.equal(config.ssl, false);
+  assert.equal(config.options, '-c search_path=rotc_v5_stage,public');
 });
