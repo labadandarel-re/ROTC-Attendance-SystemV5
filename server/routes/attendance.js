@@ -197,7 +197,7 @@ export async function handleAttendance(req, res, url, user, body) {
 
   if (isOfficer && !(
     (method === 'GET' && ['roster','offline_roster'].includes(action)) ||
-    (method === 'POST' && ['scan','lookup','offline_sync'].includes(action))
+    (method === 'POST' && ['scan','lookup','event','offline_sync'].includes(action))
   )) {
     throw new ApiError('Attendance Officers may only scan QR codes, look up scanned cadets, synchronize offline scans, and view session rosters.', 403);
   }
