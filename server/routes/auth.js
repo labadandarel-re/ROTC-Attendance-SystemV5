@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { isIP } from 'node:net';
 import { query } from '../db.js';
 import { verifyPassword, hashPassword } from '../passwords.js';
 import { verifyLegacyBcrypt } from '../legacy-password.js';
@@ -9,7 +10,7 @@ import { createSession, destroySession, loadSession, requireCsrf } from '../sess
 function clientIp(req) {
   const value = String(req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || req.socket?.remoteAddress || '')
     .split(',')[0].trim().replace(/^::ffff:/, '');
-  return value && value.length <= 45 ? value : null;
+  return value && value.length <= 45 && isIP(value) ? value : null;
 }
 
 function publicUser(row) {
