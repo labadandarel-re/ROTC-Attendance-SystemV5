@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { isIP } from 'node:net';
 import { query } from '../db.js';
+import { databaseSchema } from '../db-config.js';
 import { verifyPassword, hashPassword } from '../passwords.js';
 import { verifyLegacyBcrypt } from '../legacy-password.js';
 import { auditEvent } from '../audit.js';
@@ -33,14 +34,16 @@ export async function handleAuth(req, res, url, session, body) {
   const action = url.searchParams.get('action') || '';
 
   if (method === 'GET' && action === 'health') {
+    const schema = databaseSchema();
     const result = await query(
       `SELECT current_database() AS database, current_schema() AS schema,
-              to_regclass('rotc_v5_stage.users') IS NOT NULL AS users_ready,
-              to_regclass('rotc_v5_stage.cadets') IS NOT NULL AS cadets_ready`,
+              to_regclass($1) IS NOT NULL AS users_ready,
+              to_regclass($2) IS NOT NULL AS cadets_ready`,
+      [`${schema}.users`, `${schema}.cadets`],
     );
     const row = result.rows[0];
-    if (!row.users_ready || !row.cadets_ready) throw new ApiError('The ROTC staging schema is not ready.', 503);
-    return { success: true, message: 'Database connection is healthy.', database: 'connected', schema: 'rotc_v5_stage' };
+    if (!row.users_ready || !row.cadets_ready) throw new ApiError('The ROTC database schema is not ready.', 503);
+    return { success: true, message: 'Database connection is healthy.', database: 'connected', schema };
   }
 
   if (method === 'GET' && action === 'me') {
