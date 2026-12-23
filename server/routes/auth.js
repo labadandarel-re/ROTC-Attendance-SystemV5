@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { query } from '../db.js';
 import { verifyPassword, hashPassword } from '../passwords.js';
+import { verifyLegacyBcrypt } from '../legacy-password.js';
 import { auditEvent } from '../audit.js';
 import { ApiError, fail } from '../http.js';
 import { createSession, destroySession, loadSession, requireCsrf } from '../sessions.js';
@@ -83,9 +84,12 @@ export async function handleAuth(req, res, url, session, body) {
       [username],
     );
     const row = result.rows[0];
-    const valid = row && row.is_active && (!row.locked_until || new Date(row.locked_until) <= new Date())
-      ? await verifyPassword(password, row.password_hash)
+    const eligible = Boolean(row && row.is_active && (!row.locked_until || new Date(row.locked_until) <= new Date()));
+    const scryptValid = eligible ? await verifyPassword(password, row.password_hash) : false;
+    const legacyValid = eligible && !scryptValid
+      ? await verifyLegacyBcrypt(password, row.password_hash, query)
       : false;
+    const valid = scryptValid || legacyValid;
 
     await query(
       'INSERT INTO login_attempts (username,ip_address,succeeded) VALUES ($1,$2::inet,$3)',
@@ -108,6 +112,17 @@ export async function handleAuth(req, res, url, session, body) {
     }
     if (expectedRole === 'cadet' && row.role !== 'cadet') {
       throw new ApiError('This account belongs to the personnel portal. Switch to Admin / S1 sign in.', 403);
+    }
+
+    if (legacyValid) {
+      const upgradedHash = await hashPassword(password);
+      const upgraded = await query(
+        'UPDATE users SET password_hash=$1,updated_at=NOW() WHERE id=$2 AND password_hash=$3 RETURNING id',
+        [upgradedHash, row.user_id, row.password_hash],
+      );
+      if (!upgraded.rows[0]) {
+        throw new ApiError('Your account changed during sign-in. Please try again.', 409);
+      }
     }
 
     await query('UPDATE users SET failed_login_count=0,locked_until=NULL WHERE id=$1', [row.user_id]);
