@@ -118,6 +118,7 @@ async function confirmPhotoLoads(url) {
 function makePrintDocument(cadet) {
   const { photoUrl, logoUrl } = getUrls(cadet);
   const fullName = `${cadet.first_name || ''} ${cadet.last_name || ''}`.trim();
+  const qrLabel = `ADSSU-ROTC · ${fullName}`;
   const studentId = escapeHtml(cadet.student_id || '');
   if (!cadet.qr_code) throw new Error('A permanent cadet QR code is not available.');
   const qrValue = escapeHtml(cadet.qr_code);
@@ -142,7 +143,7 @@ function makePrintDocument(cadet) {
   html, body { width: 61.8mm; margin: 0; padding: 0; color: #17251c; background: #fff; font-family: Arial, Helvetica, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .card-page { position: relative; width: 61.8mm; height: 120.1mm; overflow: hidden; padding: 3mm; background: #fff; border: 0.8mm solid #b18a3c; page-break-after: always; break-after: page; }
   .card-page:last-child { page-break-after: auto; break-after: auto; }
-  .front { display: grid; grid-template-rows: 10.5mm 44mm 1fr 25mm 4mm; gap: 1mm; justify-items: center; align-items: center; }
+  .front { display: grid; grid-template-rows: 10.5mm 44mm 1fr 29mm 4mm; gap: 1mm; justify-items: center; align-items: center; }
   .front-head { display: flex; width: 100%; min-width: 0; align-items: center; justify-content: center; gap: 2mm; padding: 1mm; color: #fff; background: #203d2b; text-align: left; }
   .front-head img { width: 8mm; height: 8mm; flex: 0 0 8mm; object-fit: contain; }
   .front-head-copy { min-width: 0; }
@@ -155,8 +156,9 @@ function makePrintDocument(cadet) {
   .identity .name { margin-top: .5mm; font-family: 'Black Ops One', 'Stencil', 'Stencil Std', Impact, sans-serif; font-size: 9.2pt; line-height: 1.15; letter-spacing: .15px; font-weight: 400; text-transform: uppercase; overflow-wrap: anywhere; }
   .identity .student-id { margin-top: 1mm; color: #314d37; font-family: 'Black Ops One', 'Stencil', 'Stencil Std', Impact, sans-serif; font-size: 7.8pt; font-weight: 400; letter-spacing: .45px; overflow-wrap: anywhere; }
   .identity .course { margin-top: .7mm; color: #586659; font-size: 6.8pt; }
-  .qr-wrap { width: 25mm; height: 25mm; padding: .8mm; display: grid; place-items: center; justify-self: center; align-self: center; background: #fff; border: .4mm solid #d8ded6; }
-  .qr-wrap svg { display: block; width: 100%; height: 100%; }
+  .qr-wrap { width: 25mm; height: 29mm; padding: .6mm; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5mm; justify-self: center; align-self: center; background: #fff; border: .4mm solid #d8ded6; }
+  .qr-wrap svg { display: block; width: 20mm; height: 20mm; flex: 0 0 20mm; }
+  .qr-label { max-width: 100%; color: #314d37; font-size: 4.1pt; line-height: 1.05; font-weight: 700; text-align: center; overflow-wrap: anywhere; }
   .front-foot { color: #59665a; font-family: 'Black Ops One', 'Stencil', 'Stencil Std', Impact, sans-serif; font-size: 6pt; font-weight: 400; letter-spacing: .4px; text-align: center; }
   .back { padding: 4mm 3.2mm; display: flex; flex-direction: column; }
   .back-head { display: flex; min-height: 18mm; align-items: center; gap: 3mm; border-bottom: .5mm solid #b18a3c; padding-bottom: 2mm; }
@@ -183,7 +185,7 @@ function makePrintDocument(cadet) {
     <header class="front-head">${logoTag}<div class="front-head-copy"><strong>ROTC CADET ID</strong><span>AGUSAN DEL SUR STATE UNIVERSITY</span></div></header>
     <div class="photo-frame">${photoTag}</div>
     <div class="identity"><span class="identity-label">CADET NAME</span><div class="name">${escapeHtml(fullName)}</div><span class="identity-label">STUDENT ID · ${studentId}</span><div class="course">${escapeHtml(cadet.course || '')} · Year ${escapeHtml(cadet.year_level || '')}</div></div>
-    <div class="qr-wrap">${qrMarkup(cadet.qr_code)}</div>
+    <div class="qr-wrap">${qrMarkup(cadet.qr_code)}<span class="qr-label">${escapeHtml(qrLabel)}</span></div>
     <div class="front-foot">ADSSU ROTC UNIT · OFFICIAL CADET ID</div>
   </section>
   <section class="card-page back">
@@ -198,7 +200,7 @@ function makePrintDocument(cadet) {
 </body></html>`;
 }
 
-function QRPreview({ value }) {
+function QRPreview({ value, label }) {
   if (!value) throw new Error('A current cadet attendance QR token is required. Ask Admin / S1 to issue one.');
   const modules = makeQR(value);
   const quiet = 4;
@@ -207,7 +209,8 @@ function QRPreview({ value }) {
   modules.forEach((row, y) => row.forEach((dark, x) => {
     if (dark) path.push(`M${x + quiet} ${y + quiet}h1v1h-1z`);
   }));
-  return <svg role="img" viewBox={`0 0 ${total} ${total}`} aria-label="Cadet attendance QR code" shapeRendering="crispEdges"><rect width={total} height={total} fill="#fff"/><path d={path.join('')} fill="#111"/></svg>;
+  const graphic = <svg role="img" viewBox={`0 0 ${total} ${total}`} aria-label="Cadet attendance QR code" shapeRendering="crispEdges"><rect width={total} height={total} fill="#fff"/><path d={path.join('')} fill="#111"/></svg>;
+  return label ? <div className="id-qr-preview-wrap">{graphic}<span className="id-qr-preview-label">{label}</span></div> : graphic;
 }
 
 export default function IDCardModal({ cadet, onClose, onCadetUpdated, adminMode = false }) {
@@ -423,14 +426,15 @@ export default function IDCardModal({ cadet, onClose, onCadetUpdated, adminMode 
         .id-label { display:block; color:#667266; font-size:6pt; font-weight:bold; letter-spacing:.4pt; }
         .front-seal { width:.72cm; height:.72cm; object-fit:contain; vertical-align:middle; margin-right:1.5mm; }
         .small { font-size:7pt; color:#586659; }
-        .attendance-qr { width:2.6cm; height:2.6cm; }
+        .attendance-qr { width:2.1cm; height:2.1cm; }
+        .qr-caption { display:block; color:#314d37; font-size:4.2pt; line-height:1.1; font-weight:bold; }
         .info { text-align:left!important; border:0.3mm solid #cbd3ca; background:#fbfcfa; font-size:7pt; padding:1.5mm 2mm!important; word-wrap:break-word; overflow-wrap:anywhere; white-space:normal; }
         .facebook-qr { width:1.8cm; height:1.8cm; }
         .scan { font-size:6pt; font-weight:bold; color:#314d37; }
         .url { font-size:5pt; color:#53645a; }
         .footer { font-size:6pt; color:#667266; }
       `;
-      const front = `<div class="Section1"><table class="card"><tr>${cell(`<img class="front-seal" src="${logoDataUri}" alt=""><strong>ROTC CADET ID</strong><br><span class="gold">AGUSAN DEL SUR STATE UNIVERSITY</span>`,'height:10mm;background:#203d2b;color:#fff;font-size:8pt;')}</tr><tr>${cell(`<img class="photo" src="${photoDataUri}" alt="Cadet photo">`,'height:47mm;')}</tr><tr>${cell(`<span class="id-label">CADET NAME</span><div class="name">${fullNameText}</div><span class="id-label">STUDENT ID · ${escapeHtml(currentCadet.student_id || '')}</span><div class="small">${escapeHtml(currentCadet.course || '')} · Year ${escapeHtml(currentCadet.year_level || '')}</div>`,'height:18mm;')}</tr><tr>${cell(`<img class="attendance-qr" src="${attendanceQrData}" alt="Attendance QR code">`,'height:27mm;')}</tr><tr>${cell('<span class="footer">ADSSU ROTC UNIT · OFFICIAL CADET ID</span>','height:6mm;')}</tr></table></div>`;
+      const front = `<div class="Section1"><table class="card"><tr>${cell(`<img class="front-seal" src="${logoDataUri}" alt=""><strong>ROTC CADET ID</strong><br><span class="gold">AGUSAN DEL SUR STATE UNIVERSITY</span>`,'height:10mm;background:#203d2b;color:#fff;font-size:8pt;')}</tr><tr>${cell(`<img class="photo" src="${photoDataUri}" alt="Cadet photo">`,'height:47mm;')}</tr><tr>${cell(`<span class="id-label">CADET NAME</span><div class="name">${fullNameText}</div><span class="id-label">STUDENT ID · ${escapeHtml(currentCadet.student_id || '')}</span><div class="small">${escapeHtml(currentCadet.course || '')} · Year ${escapeHtml(currentCadet.year_level || '')}</div>`,'height:18mm;')}</tr><tr>${cell(`<img class="attendance-qr" src="${attendanceQrData}" alt="Attendance QR code"><br><span class="qr-caption">${escapeHtml(qrLabel)}</span>`,'height:29mm;')}</tr><tr>${cell('<span class="footer">ADSSU ROTC UNIT · OFFICIAL CADET ID</span>','height:6mm;')}</tr></table></div>`;
       const facebookBlock = facebookUrl
         ? `<img class="facebook-qr" src="${facebookQrData}" alt="Facebook profile QR"><br><span class="scan">SCAN TO OPEN MY FACEBOOK PROFILE</span><br><span class="url">${escapeHtml(facebookUrl)}</span>`
         : '<span class="small">Facebook profile not provided</span>';
@@ -452,7 +456,7 @@ export default function IDCardModal({ cadet, onClose, onCadetUpdated, adminMode 
 
   return (
     <>
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop id-card-modal-backdrop" onClick={onClose}>
       <div ref={dialogRef} tabIndex={-1} className="panel modal id-card-modal tac-panel tac-corners" onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="id-card-modal-title" aria-describedby="id-card-modal-description">
         <div className="id-card-modal-heading">
           <div><h2 className="title-2" id="id-card-modal-title">{adminMode ? `ID card for ${fullName}` : 'My ROTC ID card'}</h2><p className="muted" id="id-card-modal-description">{adminMode ? 'Upload this cadet’s photo here, then save and print the ID card.' : 'Review the front and back, save your photo, then print or export your ID card.'}</p></div>
@@ -487,7 +491,7 @@ export default function IDCardModal({ cadet, onClose, onCadetUpdated, adminMode 
               <div className="id-preview-head"><img src={logoUrl} alt="" /><div><strong>ROTC CADET ID</strong><span>AGUSAN DEL SUR STATE UNIVERSITY</span></div></div>
               <div className="id-preview-photo">{photoUrl ? <img src={photoUrl} alt={`${fullName} square-cropped ID photo`} /> : <span><Icon name="camera" size={20} />PHOTO NOT SAVED</span>}</div>
               <div className="id-preview-name"><small className="id-preview-overline">CADET NAME</small><strong>{fullName}</strong><span>STUDENT ID · {currentCadet.student_id}</span><small>{currentCadet.course} · Year {currentCadet.year_level}</small></div>
-              <div className="id-preview-qr">{currentCadet.qr_code ? <QRPreview value={currentCadet.qr_code} /> : <span className="id-preview-qr-pending">Loading permanent QR…</span>}</div>
+              <div className="id-preview-qr">{currentCadet.qr_code ? <QRPreview value={currentCadet.qr_code} label={`ADSSU-ROTC · ${fullName}`} /> : <span className="id-preview-qr-pending">Loading permanent QR…</span>}</div>
               <small className="id-preview-footer">ADSSU ROTC UNIT</small>
             </div>
             <span className="id-preview-label">FRONT</span>

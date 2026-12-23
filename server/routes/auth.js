@@ -108,7 +108,7 @@ export async function handleAuth(req, res, url, session, body) {
           [row.user_id],
         );
       }
-      throw new ApiError('Incorrect username or password. If this account was migrated from the legacy PHP system, its password may need an administrator reset.', 401);
+      throw new ApiError('Incorrect username or password.', 401);
     }
 
     if (expectedRole === 'admin' && !['admin', 'attendance_officer'].includes(row.role)) {

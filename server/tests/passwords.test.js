@@ -15,6 +15,6 @@ test('legacy bcrypt hashes fail closed and require a reset', async () => {
 
 test('temporary passwords use URL-safe random characters', () => {
   const password = generateTemporaryPassword();
-  assert.match(password, /^[A-Za-z0-9_-]{24}$/);
+  assert.match(password, /^[A-HJ-NP-Z2-9]{10}$/);
   assert.notEqual(password, generateTemporaryPassword());
 });

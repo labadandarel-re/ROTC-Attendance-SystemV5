@@ -75,3 +75,11 @@
   .id-preview-photo { width: min(100%, 145px); height: 145px; }
   .id-preview-qr { width: 78px; height: 78px; }
 }
+
+
+/* Identify the permanent attendance QR beside its printed code. */
+.id-preview-front { grid-template-rows: 34px 145px minmax(0, 1fr) 84px 13px; }
+.id-preview-qr { width: 88px; height: 84px; padding: 3px; display: grid; place-items: center; }
+.id-preview-qr .id-qr-preview-wrap { display: grid; justify-items: center; gap: 1px; width: 100%; }
+.id-preview-qr .id-qr-preview-wrap svg { width: 66px; height: 66px; }
+.id-qr-preview-label { display: block; max-width: 100%; color: #314d37; font-size: 5px; line-height: 1; font-weight: 800; text-align: center; overflow-wrap: anywhere; }

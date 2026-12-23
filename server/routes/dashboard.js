@@ -13,7 +13,11 @@ export async function handleDashboard(req,res,url,user) {
       (SELECT COUNT(*)::int FROM platoons WHERE is_active=TRUE) AS platoons,
       (SELECT COUNT(*)::int FROM training_sessions) AS schedules,
       (SELECT COUNT(*)::int FROM attendance) AS records,
-      (SELECT COUNT(*)::int FROM attendance_correction_requests WHERE status='pending') AS pending_requests`,
+      (SELECT COUNT(*)::int FROM attendance_correction_requests WHERE status='pending') AS pending_requests,
+      (SELECT COUNT(DISTINCT s.user_id)::int FROM user_sessions s
+        JOIN users u ON u.id=s.user_id
+        WHERE s.expires_at>NOW() AND s.last_seen_at>=NOW()-INTERVAL '5 minutes'
+          AND u.is_active=TRUE) AS online_users`,
   );
   const sessionsResult=await query(
     `SELECT s.id AS schedule_id,s.title AS activity_name,s.activity_type,s.session_date AS training_date,

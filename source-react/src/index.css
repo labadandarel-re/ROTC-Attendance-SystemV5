@@ -1617,3 +1617,27 @@ tbody td {
     animation: none;
   }
 }
+
+
+/* Allow the entire long ID-card dialog to scroll on touch devices. */
+.id-card-modal-backdrop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y pinch-zoom;
+  padding: max(12px, env(safe-area-inset-top)) 12px max(20px, env(safe-area-inset-bottom));
+}
+.id-card-modal-backdrop .id-card-modal {
+  flex: 0 0 auto;
+  max-height: none;
+  overflow: visible;
+  margin: 0 auto;
+}
+.dashboard-page-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-100); }
+.dashboard-online-pill { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.dashboard-online-pill small { color: var(--muted); font-size: 10px; font-weight: 600; }
+.dashboard-online-dot { width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: var(--success, #27824b); box-shadow: 0 0 0 3px color-mix(in srgb, var(--success, #27824b) 15%, transparent); }

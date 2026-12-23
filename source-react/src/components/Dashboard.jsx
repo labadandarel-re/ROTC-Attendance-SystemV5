@@ -41,7 +41,7 @@ export default function Dashboard({ handleError, goto }) {
   const current = d.selected_session;
 
   return <div className="stack tac-view tac-dashboard">
-    <PageHead title="Operations dashboard" actions={<PhilippineClock/>}>Good day. Here is the current unit attendance and training overview.</PageHead>
+    <PageHead title="Operations dashboard" actions={<div className="dashboard-page-actions"><span className="dashboard-online-pill" title="Unique accounts with activity in the last five minutes"><span className="dashboard-online-dot" aria-hidden="true" />{Number(d.counts.online_users || 0).toLocaleString()} active <small>last 5 min</small></span><PhilippineClock/></div>}>Good day. Here is the current unit attendance and training overview.</PageHead>
     <TacticalCard as="section" className="dashboard-welcome"><div><p className="eyebrow">ADSSU ROTC · ADMIN / S1</p><h2 className="title-2">Unit readiness at a glance</h2><p className="muted caption-5">Select a training session to view its live roster and attendance totals.</p></div><div className="dashboard-quick"><button className="btn btn-primary" onClick={() => goto('scan')}><Icon name="scan" size={17}/>Scan attendance</button><button className="btn btn-secondary" onClick={() => goto('cadets')}><Icon name="plus" size={17}/>Register cadet</button></div></TacticalCard>
     <div className="stats dashboard-stats tac-kpi-grid" style={{ margin: 0 }}>
       {stats.map((item) => <div className="stat" key={item.label}><div className="stat-top"><dt className="stat-label">{item.label}</dt><Icon name={item.icon} size={18}/></div><dd className="stat-value">{Number(item.value || 0).toLocaleString()}</dd><p className="caption-5 muted">{item.note}</p></div>)}
