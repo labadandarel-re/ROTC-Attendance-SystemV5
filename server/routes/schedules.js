@@ -82,11 +82,14 @@ export async function handleSchedules(req, res, url, user, body) {
   if (method === 'GET') {
     const search = String(url.searchParams.get('q') || '').trim().slice(0, 120);
     const params = [];
-    let where = '';
+    const conditions = [];
     if (search) {
       params.push(`%${search}%`);
-      where = 'WHERE s.title ILIKE $1 OR s.location ILIKE $1 OR s.activity_type ILIKE $1';
+      conditions.push('(s.title ILIKE $1 OR s.location ILIKE $1 OR s.activity_type ILIKE $1)');
     }
+    if (user.role === 'attendance_officer') conditions.push("s.status='open'");
+    const where = conditions.length ? 'WHERE ' + conditions.join(' AND ') : '';
+
     const result = await query(
       `SELECT s.id AS schedule_id,s.title AS activity_name,s.activity_type,s.session_date AS training_date,
               TO_CHAR(s.starts_at AT TIME ZONE 'Asia/Manila','HH24:MI') AS start_time,
@@ -111,6 +114,8 @@ export async function handleSchedules(req, res, url, user, body) {
     );
     return { success: true, data: result.rows };
   }
+
+  if (user.role === 'attendance_officer') throw new ApiError('Attendance Officers may only view open sessions.',403);
 
   if (method === 'POST' && ['open','close','cancel'].includes(action)) {
     if (!id) fail('Missing training session ID.');
