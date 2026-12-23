@@ -2,7 +2,7 @@
 
 **Status: staging implementation branch only. Not production-ready. Do not merge or promote yet.**
 
-Last verified: 2026-12-23. This document distinguishes source/build checks from application runtime tests.
+Last verified: 2026-12-23. Latest source commit checked: `261cd4de57b411fd39a82ea49b9e608fadeabe72`. This document distinguishes source/build checks from application runtime tests.
 
 ## Supabase staging state
 
@@ -62,10 +62,10 @@ Explicitly incomplete: XLSX workbook export (returns 501) and database backup do
 
 ## Verification completed
 
-Latest migration commit checked: `7e8b316ab6af2aa37308b9792a3eb0a61706944c`.
+Latest migration commit checked: `261cd4de57b411fd39a82ea49b9e608fadeabe72`.
 
-- GitHub Actions run **51303630753** completed successfully: locked install, frontend tests, Node API syntax checks, Node backend tests, PHP feature/schema-safety tests, PHP lint, and Vite production build.
-- Vercel Preview deployment **dpl_5t2yk6MRoRYcRpe68ZuLC4Wv7Si4** is READY for that commit.
+- GitHub Actions run **51305276740** completed successfully: locked install, frontend tests, Node API syntax checks, Node backend tests (including export sanitization and request replay tests), PHP feature/schema-safety tests, PHP lint, and Vite production build.
+- The last successful Vercel Preview deployment is **dpl_5JHjm1sDtHx8ShUv5viHXh45vrUf** (READY) for commit `f04420bfbf90604b99dadab17f46dac916a0a48d`. A newer deployment check is currently failing with Vercel's build-rate-limit status, so the newest commit does not yet have its own successful Preview build.
 - Independent sandbox run: 13 frontend tests passed, 25 Node backend tests passed, PHP feature tests passed, PHP syntax checks passed for all 24 API PHP files, and Vite production build passed. The sandbox runtime was Node 24 (the repo requires Node 26); GitHub CI is the authoritative Node 26 run.
 - Read-query SQL was checked with `EXPLAIN` against the actual staging schema for schedules, attendance roster, cadet session history, cadet announcement feed, dashboard totals, auth sessions, cadet search, officers/stations, corrections, reports, photos, and audit log.
 - Write statement shapes were checked with `EXPLAIN` (no inserts executed) for cadets, users, training sessions, attendance, attendance events, correction requests, announcements, and photo upsert.
