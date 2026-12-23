@@ -36,7 +36,8 @@ const routes = {
 function requestPath(req) {
   const raw = req.url || '/api/health';
   const url = new URL(raw, 'https://rotc.internal');
-  const path = url.pathname.replace(/^\\/api\\//, '').replace(/^\\/+/, '');
+  const rawPath = url.pathname.startsWith('/api/') ? url.pathname.slice(5) : url.pathname;
+  const path = rawPath.startsWith('/') ? rawPath.slice(1) : rawPath;
   return { url, path: path || 'health' };
 }
 
