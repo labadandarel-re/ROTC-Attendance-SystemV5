@@ -49,7 +49,7 @@ export async function handleReports(req,res,url,user) {
   const action=url.searchParams.get('action');
   if(action==='csv'){
     const headers=['Date','Student ID','Last Name','First Name','Course','Year Level','Training','Platoon','Status','IN','OUT'];
-    const csvCell=value=>{const text=String(value??'');const first=text[0];const safe=first && '=-+@\t\r'.includes(first) ? "'"+text : text;return '"'+safe.replace(/"/g,'""')+'"';};
+    const csvCell=value=>{const text=String(value??'').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g,'');const safe=/^[\u0000-\u0020]*[=+@-]/.test(text) ? "'"+text : text;return '"'+safe.replace(/"/g,'""')+'"';};
     const lines=[headers,...data.map(row=>[
       row.training_date,row.student_id,row.last_name,row.first_name,row.course,row.year_level,
       row.activity_name,row.platoon_name,row.status,row.first_in_at,row.last_out_at,
@@ -57,11 +57,12 @@ export async function handleReports(req,res,url,user) {
     return {__download:{filename:'ADSSU-ROTC-Attendance.csv',contentType:'text/csv; charset=utf-8',content:'\uFEFF'+lines}};
   }
   if(action==='xls'){
-    const escape=value=>String(value??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    const escape=value=>String(value??'').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    const safeCell=value=>{const text=String(value??'');return /^[\u0000-\u0020]*[=+@-]/.test(text) ? "'"+text : text;};
     const rows=data.map(row=>'<tr>'+[
       row.training_date,row.student_id,row.last_name+', '+row.first_name,row.course,row.year_level,
       row.activity_name,row.platoon_name,row.status,row.first_in_at,row.last_out_at,
-    ].map(value=>'<td>'+escape(value)+'</td>').join('')+'</tr>').join('');
+    ].map(value=>'<td>'+escape(safeCell(value))+'</td>').join('')+'</tr>').join('');
     const table='<table><thead><tr>'+['Date','Student ID','Cadet','Course','Year','Training','Platoon','Status','IN','OUT'].map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table>';
     return {__download:{filename:'ADSSU-ROTC-Attendance-Report.xls',contentType:'application/vnd.ms-excel; charset=utf-8',content:'<html><meta charset="utf-8"><body>'+table+'</body></html>'}};
   }
