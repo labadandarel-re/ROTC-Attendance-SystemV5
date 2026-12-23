@@ -31,7 +31,15 @@ jobs:
           extensions: pdo, pdo_mysql, mbstring
 
       - name: Install dependencies
-        run: npm ci
+        run: npm install --no-audit --no-fund
+
+      - name: Upload resolved npm lockfile for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: rotc-node-migration-package-lock
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Run frontend unit tests
         run: npm test
