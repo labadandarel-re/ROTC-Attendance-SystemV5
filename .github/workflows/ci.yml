@@ -44,6 +44,9 @@ jobs:
       - name: Run frontend unit tests
         run: npm test
 
+      - name: Check Node API syntax
+        run: find server api -type f -name '*.js' -print0 | xargs -0 -n1 node --check
+
       - name: Run Node backend foundation tests
         run: node --test server/tests/*.test.js
 
