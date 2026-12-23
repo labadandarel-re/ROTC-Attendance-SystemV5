@@ -1,28 +1,11 @@
 import pg from 'pg';
+import { databasePoolConfig } from './db-config.js';
 
 const { Pool } = pg;
 let pool;
 
 function createPool() {
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) {
-    throw new Error('DATABASE_URL is required for the Node.js API.');
-  }
-
-  const sslMode = String(process.env.PGSSL || 'require').toLowerCase();
-  const ssl = sslMode === 'disable'
-    ? false
-    : { rejectUnauthorized: sslMode !== 'no-verify' };
-
-  return new Pool({
-    connectionString,
-    ssl,
-    max: Number.parseInt(process.env.PG_POOL_MAX || '5', 10),
-    idleTimeoutMillis: 10_000,
-    connectionTimeoutMillis: 10_000,
-    statement_timeout: 15_000,
-    application_name: 'adssu-rotc-api',
-  });
+  return new Pool(databasePoolConfig());
 }
 
 export function getPool() {
@@ -55,7 +38,7 @@ export async function withTransaction(callback) {
 
 export async function checkDatabase() {
   const result = await query('SELECT 1 AS connected');
-  return result.rows[0]?.connected === 1;
+  return Number(result.rows[0]?.connected) === 1;
 }
 
 export async function closePool() {
