@@ -9,7 +9,7 @@ Project: `ROTC` (`mhfifeyqgczdkyljdskd`), region `us-east-1`, PostgreSQL 17.
 - The isolated `rotc_v5_stage` schema contains 23 tables.
 - RLS is enabled on all 23 staging tables.
 - The `rotc_v5_app` role has schema USAGE and table privileges for server-side access. Its RLS policies are scoped to that role.
-- The application role is currently **NOLOGIN** and has no password. Do not use the default `postgres` account as the application identity.
+- The application role is now **LOGIN-enabled** after the owner ran the password-setting SQL in Supabase. The password is intentionally not recorded in this repository. Do not use the default `postgres` account as the application identity.
 - The application role does not have `BYPASSRLS`.
 - `anon`, `authenticated`, and `service_role` have no schema USAGE on `rotc_v5_stage`.
 - The existing `public` schema and its 11 legacy tables were not modified by this staging preparation.
