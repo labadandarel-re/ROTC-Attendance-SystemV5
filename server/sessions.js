@@ -69,7 +69,7 @@ export async function loadSession(req, res) {
        JOIN users u ON u.id=s.user_id
        LEFT JOIN cadets c ON c.id=u.cadet_id
        LEFT JOIN stations st ON st.id=u.station_id
-      WHERE s.id=$1 AND s.expires_at>NOW() AND u.is_active=TRUE
+      WHERE s.id=$1 AND s.expires_at>NOW() AND s.last_seen_at>NOW()-INTERVAL '30 minutes' AND u.is_active=TRUE
       LIMIT 1`,
     [sessionId],
   );
