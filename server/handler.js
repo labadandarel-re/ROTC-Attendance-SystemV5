@@ -137,7 +137,7 @@ export async function handler(req, res) {
       console.error('[ROTC API]', routeName || 'unknown', error?.code || 'error', error?.message || 'Internal error');
     }
     const message = status >= 500
-      ? (status === 503 ? 'The ROTC database service is unavailable. Check the staging database connection.' : 'The server could not complete this request.')
+      ? (status === 503 ? 'The ROTC database service is unavailable. Check the database connection.' : 'The server could not complete this request.')
       : (error?.message || 'Request failed.');
     return sendJson(res, status, { success: false, message });
   }
