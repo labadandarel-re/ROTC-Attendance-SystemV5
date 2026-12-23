@@ -9,7 +9,8 @@
     "build": "node ./node_modules/vite/bin/vite.js build ./source-react --config ./source-react/vite.config.js",
     "preview": "node ./node_modules/vite/bin/vite.js preview --config ./source-react/vite.config.js",
     "test": "node --experimental-strip-types --test ./source-react/tests/*.test.js",
-    "test:php": "php ./tests/attendance_flow_test.php && php ./tests/search_query_test.php && php ./tests/database_schema_test.php && php ./tests/v51_feature_integrity_test.php && php ./tests/attendance_officer_access_test.php && php ./tests/attendance_export_docx_fixture.php && php ./tests/attendance_export_workbook_fixture.php && php ./tests/qr_scanner_fix_test.php && php ./tests/platoon_assignment_policy_test.php && php ./tests/account_identifier_credentials_test.php && php ./tests/permanent_qr_test.php && php ./tests/audit_v52_core_fixes_test.php && php ./tests/offline_attendance_test.php && php ./tests/ui_ux_v531_test.php && php ./tests/ui_redesign_v532_test.php && php ./tests/scanner_verification_ux_test.php"
+    "test:php": "php ./tests/attendance_flow_test.php && php ./tests/search_query_test.php && php ./tests/database_schema_test.php && php ./tests/v51_feature_integrity_test.php && php ./tests/attendance_officer_access_test.php && php ./tests/attendance_export_docx_fixture.php && php ./tests/attendance_export_workbook_fixture.php && php ./tests/qr_scanner_fix_test.php && php ./tests/platoon_assignment_policy_test.php && php ./tests/account_identifier_credentials_test.php && php ./tests/permanent_qr_test.php && php ./tests/audit_v52_core_fixes_test.php && php ./tests/offline_attendance_test.php && php ./tests/ui_ux_v531_test.php && php ./tests/ui_redesign_v532_test.php && php ./tests/scanner_verification_ux_test.php",
+    "admin:create:preview": "node ./scripts/create-admin-preview.js"
   },
   "dependencies": {
     "@zxing/browser": "^0.2.1",
