@@ -29,10 +29,9 @@ function validateCadet(input, creating) {
     facebook: text(input.facebook || input.facebook_url, 255),
   };
   if (!f.first_name || !f.last_name || !f.course) fail('Please fill in all required fields.');
-  if (creating && !/^[A-Za-z0-9._-]{3,40}$/.test(f.student_id)) {
-    fail('Cadet number may only contain letters, numbers, dots, underscores, and dashes (3 to 40 characters).');
+  if (!/^[A-Za-z0-9._-]{3,40}$/.test(f.student_id)) {
+    fail('Cadet number is required and may only contain letters, numbers, dots, underscores, and dashes (3 to 40 characters).');
   }
-  if (f.student_id && !/^[A-Za-z0-9._-]{3,40}$/.test(f.student_id)) fail('Cadet number format is invalid.');
   if (f.year_level !== null && (!Number.isInteger(f.year_level) || f.year_level < 1 || f.year_level > 4)) fail('Year level must be from 1 to 4.');
   if (f.contact_no && !/^[0-9+\-\s]{7,20}$/.test(f.contact_no)) fail('Contact number is not valid.');
   if (f.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) fail('Email address is not valid.');
