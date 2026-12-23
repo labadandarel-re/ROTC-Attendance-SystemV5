@@ -1,4 +1,4 @@
-// Resolve the PHP API for both Vite development and the XAMPP deployment.
+// Resolve the API for local PHP development and the deployed Vercel Node backend.
 function getApiBase() {
   if (window.ROTC_API_BASE) return new URL(window.ROTC_API_BASE, window.location.href);
 
@@ -29,7 +29,7 @@ function getApiBase() {
   return new URL(`${directory}api/`, window.location.origin);
 }
 
-// Sends a request to the PHP API, refreshes an expired CSRF token once, and returns JSON.
+// Sends an API request, refreshes an expired CSRF token once, and returns JSON.
 let csrfToken = '';
 
 async function refreshCsrfToken(apiBase) {
@@ -69,7 +69,10 @@ export async function api(path, method = 'GET', body) {
   try {
     response = await send();
   } catch {
-    throw new Error('Cannot connect to Apache. Start Apache in XAMPP, then open http://localhost/rotc/. MySQL is checked separately after the PHP API responds.');
+    if (import.meta.env.DEV) {
+      throw new Error('Cannot connect to the local Apache PHP API. Start Apache in XAMPP and open the local ROTC development URL.');
+    }
+    throw new Error('Cannot connect to the ROTC server. Check your internet connection and try again.');
   }
 
   let responseText = await response.text();
