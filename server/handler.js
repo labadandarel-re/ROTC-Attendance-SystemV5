@@ -15,6 +15,7 @@ import { handleReports } from './routes/reports.js';
 import { handleMy, handleMyQr } from './routes/my.js';
 import { handleSystem } from './routes/system.js';
 import { handlePhotos } from './photos.js';
+import { handleAttendanceExport } from './routes/exports.js';
 
 const routes = {
   'auth.php': handleAuth,
@@ -31,6 +32,11 @@ const routes = {
   'my-qr.php': handleMyQr,
   'photo.php': handlePhotos,
   'cadet-photo.php': handlePhotos,
+  'attendance-export.php': handleAttendanceExport,
+  'attendance-export-xls.php': handleAttendanceExport,
+  'attendance-export-data.php': handleAttendanceExport,
+  'attendance-export-workbook.php': handleAttendanceExport,
+  'schedules-export.php': handleAttendanceExport,
 };
 
 function requestPath(req) {
