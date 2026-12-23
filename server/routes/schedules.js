@@ -69,8 +69,8 @@ async function saveRoster(tx, sessionId, platoonIds) {
   );
 }
 
-async function platoonList(sessionId) {
-  const result = await query(
+async function platoonList(tx, sessionId) {
+  const result = await tx.query(
     'SELECT platoon_id FROM training_session_platoons WHERE session_id=$1 ORDER BY platoon_id',
     [sessionId],
   );
@@ -132,7 +132,7 @@ export async function handleSchedules(req, res, url, user, body) {
       if (action === 'open') {
         if (session.status === 'cancelled') throw new ApiError('A cancelled session cannot be reopened.', 409);
         if (['all','selected'].includes(session.roster_scope)) {
-          await saveRoster(tx, id, session.roster_scope === 'selected' ? await platoonList(id) : []);
+          await saveRoster(tx, id, session.roster_scope === 'selected' ? await platoonList(tx, id) : []);
         }
         await tx.query("UPDATE training_sessions SET status='open',updated_at=NOW() WHERE id=$1", [id]);
       } else if (action === 'close') {
