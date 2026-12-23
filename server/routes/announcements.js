@@ -147,6 +147,7 @@ export async function handleAnnouncements(req, res, url, user, body) {
     const publishAt = body.publish_at ? new Date(body.publish_at) : null;
     const expiresAt = body.expires_at ? new Date(body.expires_at) : null;
     if (publishAt && Number.isNaN(publishAt.getTime())) fail('Enter a valid publish date.');
+    if (status === 'scheduled' && !publishAt) fail('Choose a publish date and time for a scheduled announcement.');
     if (expiresAt && Number.isNaN(expiresAt.getTime())) fail('Enter a valid expiry date.');
     if (!title || title.length > 180) fail('Enter an announcement title up to 180 characters.');
     if (!message || message.length > 10000) fail('Enter an announcement message up to 10,000 characters.');
