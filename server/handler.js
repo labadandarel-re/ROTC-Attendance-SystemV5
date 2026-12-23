@@ -14,6 +14,7 @@ import { handleDashboard } from './routes/dashboard.js';
 import { handleReports } from './routes/reports.js';
 import { handleMy, handleMyQr } from './routes/my.js';
 import { handleSystem } from './routes/system.js';
+import { handlePhotos } from './photos.js';
 
 const routes = {
   'auth.php': handleAuth,
@@ -28,6 +29,8 @@ const routes = {
   'reports.php': handleReports,
   'my.php': handleMy,
   'my-qr.php': handleMyQr,
+  'photo.php': handlePhotos,
+  'cadet-photo.php': handlePhotos,
 };
 
 function requestPath(req) {
@@ -35,6 +38,17 @@ function requestPath(req) {
   const url = new URL(raw, 'https://rotc.internal');
   const path = url.pathname.replace(/^\\/api\\//, '').replace(/^\\/+/, '');
   return { url, path: path || 'health' };
+}
+
+function sendBinary(res, descriptor) {
+  const filename = String(descriptor.filename || 'cadet-photo');
+  res.statusCode = 200;
+  res.setHeader('Content-Type', descriptor.contentType || 'application/octet-stream');
+  res.setHeader('Content-Length', String(descriptor.content?.length || 0));
+  res.setHeader('Content-Disposition', `inline; filename=\"${filename.replace(/[\\r\\n\" ]/g, '_')}\"`);
+  res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  return res.end(descriptor.content || Buffer.alloc(0));
 }
 
 function sendDownload(res, descriptor) {
@@ -95,6 +109,7 @@ export async function handler(req, res) {
           ? await handleDashboard(req, res, url, user)
           : await route(req, res, url, user, body);
 
+    if (result && result.__binary) return sendBinary(res, result.__binary);
     if (result && result.__download) return sendDownload(res, result.__download);
     return sendJson(res, 200, result || { success: true });
   } catch (error) {
