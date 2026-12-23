@@ -7,7 +7,7 @@ on:
     branches: [main, master]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   test-build:
@@ -32,27 +32,8 @@ jobs:
           php-version: '8.2'
           extensions: pdo, pdo_mysql, mbstring
 
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund
-
-      - name: Upload resolved npm lockfile for review
-        uses: actions/upload-artifact@v4
-        with:
-          name: rotc-node-migration-package-lock
-          path: package-lock.json
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Commit synchronized lockfile on internal pull requests
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        run: |
-          if ! git diff --quiet -- package-lock.json; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add package-lock.json
-            git commit -m "build: sync npm dependency lockfile"
-            git push origin "HEAD:${GITHUB_HEAD_REF}"
-          fi
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
 
       - name: Run frontend unit tests
         run: npm test
