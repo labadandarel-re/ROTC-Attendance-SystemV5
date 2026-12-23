@@ -122,12 +122,16 @@ export async function handler(req, res) {
     if (result && result.__download) return sendDownload(res, result.__download);
     return sendJson(res, 200, result || { success: true });
   } catch (error) {
+    const dbUnavailable = [
+      'ECONNREFUSED','ECONNRESET','ETIMEDOUT','ENOTFOUND','EHOSTUNREACH','57P01','57P02','57P03',
+    ].includes(error?.code) || /DATABASE_URL is required|password authentication failed|no pg_hba.conf entry/i.test(String(error?.message || ''));
     const status = Number.isInteger(error?.status) ? error.status
       : Number.isInteger(error?.httpStatus) ? error.httpStatus
         : error?.code === '23505' ? 409
           : error?.code === '23503' ? 409
             : error?.code === '23514' ? 400
-              : 500;
+              : dbUnavailable ? 503
+                : 500;
     if (status >= 500) {
       // Never log request bodies, cookies, credentials, or SQL parameters.
       console.error('[ROTC API]', routeName || 'unknown', error?.code || 'error', error?.message || 'Internal error');
