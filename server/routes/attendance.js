@@ -49,12 +49,29 @@ function resolveDirection(lastType, requested) {
 
 async function recordEvent({ sessionId, cadet, direction, source, user, idempotencyKey = randomUUID(), deviceAt = null, offline = false }) {
   return withTransaction(async tx => {
+    const sessionResult = await tx.query(
+      `SELECT id,status,session_date,starts_at,ends_at,attendance_opens_at,attendance_closes_at,grace_minutes
+         FROM training_sessions WHERE id=$1 FOR UPDATE`,
+      [sessionId],
+    );
+    const session = sessionResult.rows[0];
+    if (!session) throw new ApiError('Training session not found.', 404);
+
+    // Check idempotency after locking the session row so concurrent retries for
+    // this session observe the first committed event before applying a new scan.
     const duplicate = await tx.query(
-      'SELECT id,event_type,occurred_at,attendance_id FROM attendance_events WHERE idempotency_key=$1 LIMIT 1',
+      'SELECT id,session_id,cadet_id,officer_id,event_type,occurred_at,attendance_id FROM attendance_events WHERE idempotency_key=$1 LIMIT 1',
       [idempotencyKey],
     );
     if (duplicate.rows[0]) {
       const saved = duplicate.rows[0];
+      const sameIdentity =
+        Number(saved.session_id) === Number(sessionId) &&
+        Number(saved.cadet_id) === Number(cadet.cadet_id) &&
+        Number(saved.officer_id) === Number(user.user_id);
+      if (!sameIdentity) {
+        throw new ApiError('This offline request ID has already been used for a different cadet, session, or officer.', 409);
+      }
       return {
         duplicate: true,event_type: saved.event_type,recorded_at: saved.occurred_at,
         status: null,attendance_id: saved.attendance_id,
@@ -63,13 +80,6 @@ async function recordEvent({ sessionId, cadet, direction, source, user, idempote
       };
     }
 
-    const sessionResult = await tx.query(
-      `SELECT id,status,session_date,starts_at,ends_at,attendance_opens_at,attendance_closes_at,grace_minutes
-         FROM training_sessions WHERE id=$1 FOR UPDATE`,
-      [sessionId],
-    );
-    const session = sessionResult.rows[0];
-    if (!session) throw new ApiError('Training session not found.', 404);
     if (session.status !== 'open' && !(offline && session.status === 'closed')) {
       throw new ApiError('Attendance is not open for this training session.', 409);
     }
