@@ -127,7 +127,7 @@ export async function handleCadets(req, res, url, user, body) {
     for (const token of search.split(/[\s,;]+/).filter(Boolean).slice(0, 8)) {
       params.push(`%${token.replace(/[\\%_]/g, '\\$&')}%`);
       const n = params.length;
-      where.push(`(c.cadet_number ILIKE $${n} ESCAPE '\\\\' OR c.first_name ILIKE $${n} ESCAPE '\\\\' OR c.middle_name ILIKE $${n} ESCAPE '\\\\' OR c.last_name ILIKE $${n} ESCAPE '\\\\' OR concat_ws(' ',c.first_name,c.middle_name,c.last_name) ILIKE $${n} ESCAPE '\\\\')`);
+      where.push(`(c.cadet_number ILIKE $${n} OR c.first_name ILIKE $${n} OR c.middle_name ILIKE $${n} OR c.last_name ILIKE $${n} OR concat_ws(' ',c.first_name,c.middle_name,c.last_name) ILIKE $${n})`);
     }
     const result = await query(
       `SELECT c.id AS cadet_id,c.cadet_number AS student_id,c.first_name,c.middle_name,c.last_name,c.suffix,
