@@ -2,7 +2,7 @@
 
 **Status: staging implementation branch only. Not production-ready. Do not merge or promote yet.**
 
-Last verified: 2026-12-23. Latest source commit checked: `261cd4de57b411fd39a82ea49b9e608fadeabe72`. This document distinguishes source/build checks from application runtime tests.
+Last verified: 2026-12-23. Latest source commit checked: `e185a387bcbcc94724fa881423285c410cf6598c`. This document distinguishes source/build checks from application runtime tests.
 
 ## Supabase staging state
 
@@ -58,13 +58,14 @@ The React frontend continues to use its existing PHP-style `/api/*.php` URLs, no
 - Attendance corrections, targeted announcements and read receipts.
 - Dashboard, reports, CSV, Word and Excel-compatible HTML exports, and audit log reads.
 
-Explicitly incomplete: XLSX workbook export (returns 501) and database backup download/restore.
+Implemented: real multi-sheet XLSX attendance workbook with Class Record, per-platoon, and IN/OUT Log sheets. Database backup download/restore remains unavailable.
 
 ## Verification completed
 
-Latest migration commit checked: `261cd4de57b411fd39a82ea49b9e608fadeabe72`.
+Latest migration commit checked: `e185a387bcbcc94724fa881423285c410cf6598c`.
 
-- GitHub Actions run **51305276740** completed successfully: locked install, frontend tests, Node API syntax checks, Node backend tests (including export sanitization and request replay tests), PHP feature/schema-safety tests, PHP lint, and Vite production build.
+- GitHub Actions run **51306178982** completed successfully: locked install, frontend tests, Node API syntax checks, Node backend tests (including XLSX package tests, export sanitization, and request replay tests), PHP feature/schema-safety tests, PHP lint, and Vite production build.
+- The generated XLSX file was independently validated: `unzip -t` reported no compressed-data errors and `openpyxl` opened it and read the `Class Record`, `Alpha Platoon`, and `IN OUT Log` worksheets.
 - The last successful Vercel Preview deployment is **dpl_5JHjm1sDtHx8ShUv5viHXh45vrUf** (READY) for commit `f04420bfbf90604b99dadab17f46dac916a0a48d`. A newer deployment check is currently failing with Vercel's build-rate-limit status, so the newest commit does not yet have its own successful Preview build.
 - Independent sandbox run: 13 frontend tests passed, 25 Node backend tests passed, PHP feature tests passed, PHP syntax checks passed for all 24 API PHP files, and Vite production build passed. The sandbox runtime was Node 24 (the repo requires Node 26); GitHub CI is the authoritative Node 26 run.
 - Read-query SQL was checked with `EXPLAIN` against the actual staging schema for schedules, attendance roster, cadet session history, cadet announcement feed, dashboard totals, auth sessions, cadet search, officers/stations, corrections, reports, photos, and audit log.
@@ -79,7 +80,7 @@ These are build, syntax, unit, and SQL-shape checks—not a successful applicati
 2. Run the Preview health endpoint and verify it reports `rotc_v5_stage`; then exercise login, session/CSRF, roles, CRUD, QR scans, offline replay, photos, corrections, announcements, dashboard and exports with synthetic data.
 3. Test bcrypt-to-scrypt upgrade against the actual staging database role.
 4. Rehearse migration from a verified MariaDB backup and reconcile counts/hashes before migrating any live data.
-5. Decide and implement XLSX and backup/restore parity before claiming full feature parity.
+5. Implement or approve a secure database backup/restore workflow before claiming full feature parity.
 
 ## Production safety
 
