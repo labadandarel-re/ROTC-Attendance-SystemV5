@@ -12,7 +12,7 @@ $checks = [
     'Attendance window is shown with Philippine Time before scanning' => str_contains($scanner, 'Attendance window · {windowState.label}') && str_contains($scanner, 'Philippine Time'),
     'Default session selection prefers an active or upcoming attendance window' => str_contains($scanner, 'chooseDefaultOpenSession') && str_contains($scanner, "getAttendanceWindow(session).state === 'open'"),
     'Window-closed errors identify the cadet separately and never bypass server time rules' => str_contains($scanner, 'qrVerified: Boolean(recognizedCadet)') && str_contains($scanner, 'The scanner will not bypass the attendance time rule.'),
-    'Photo endpoint accepts current and legacy cadet photo filenames' => str_contains($photoApi, '(?:_[a-f0-9]{12})?') && str_contains($photoApi, 'cadet-photos'),
+    'Photo endpoint accepts current and legacy cadet photo filenames' => str_contains($photoApi, '(?:[_-][A-Za-z0-9_-]{1,80})?') && str_contains($photoApi, 'cadet-photos'),
     'Photo endpoint still confines realpath inside the protected cadet-photo directory' => str_contains($photoApi, 'dirname($filePath) !== $uploadRoot') && str_contains($photoApi, '$allowed = [\'image/jpeg\', \'image/png\', \'image/webp\']'),
     'ID photo verification sends authenticated no-store fetch and surfaces HTTP/API details' => str_contains($idCard, "credentials: 'same-origin'") && str_contains($idCard, "cache: 'no-store'") && str_contains($idCard, 'The photo endpoint returned HTTP'),
     'Photo saved on the server is not falsely reported as unsaved when browser display verification fails' => str_contains($idCard, 'photoSavedOnServer') && str_contains($idCard, "setSavedPhotoState(photoSavedOnServer ? 'error'"),
