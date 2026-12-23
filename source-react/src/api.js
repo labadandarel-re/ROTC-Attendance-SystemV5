@@ -98,7 +98,10 @@ export async function api(path, method = 'GET', body) {
   if (!result) {
     const detail = responseText.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180);
     if (response.status === 404) {
-      throw new Error(`ROTC API folder not found (HTTP 404): ${endpointUrl.pathname}. The required files should be under C:\\xampp\\htdocs\\rotc\\api. Open http://localhost/rotc/ and make sure rotc\\index.html and rotc\\api\\auth.php exist.`);
+      if (import.meta.env.DEV) {
+        throw new Error(`Local ROTC API endpoint not found (HTTP 404): ${endpointUrl.pathname}. Check Apache/XAMPP routing and the local ROTC API folder.`);
+      }
+      throw new Error(`ROTC API endpoint not found (HTTP 404): ${endpointUrl.pathname}. The deployed Node API route may be missing or misconfigured.`);
     }
     throw new Error(`Invalid server response (HTTP ${response.status}) from ${endpointUrl.pathname}. ${detail || 'The response was empty.'}`);
   }
@@ -160,7 +163,7 @@ export function formatDateTime(value) {
 }
 
 export const statuses = ['Present', 'Late', 'Absent', 'Excused'];
-export const todayISO = () => new Date().toLocaleDateString('en-CA');
+export const todayISO = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
 
 
 // Authenticated downloads preserve the PHP session cookie and surface JSON errors.
