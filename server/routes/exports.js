@@ -3,14 +3,20 @@ import { query } from '../db.js';
 import { ApiError, safeInteger, statusLabel } from '../http.js';
 import { requireRole } from '../sessions.js';
 
+function cleanXmlText(value) {
+  return String(value ?? '').replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\uFFFE\\uFFFF]/g, '');
+}
 function xmlEscape(value) {
-  return String(value ?? '')
+  return cleanXmlText(value)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;')
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 }
+function spreadsheetSafe(value) {
+  const text = cleanXmlText(value);
+  return /^[\\u0000-\\u0020]*[=+@-]/.test(text) ? "'" + text : text;
+}
 function csvEscape(value) {
-  let text = String(value ?? '');
-  if (/^[-=+@ \t\r]/.test(text)) text = "'" + text;
+  const text = spreadsheetSafe(value);
   return '"' + text.replace(/"/g, '""') + '"';
 }
 function localTime(value) {
@@ -235,7 +241,7 @@ export async function handleAttendanceExport(req,res,url,user) {
     const headers=['No.','Student ID','Cadet Name','Platoon','Formation','Status','IN','OUT'];
     const escape=xmlEscape;
     const head='<tr>'+headers.map(value=>'<th>'+escape(value)+'</th>').join('')+'</tr>';
-    const body=exported.rows.map(row=>'<tr>'+row.map(value=>'<td>'+escape(value)+'</td>').join('')+'</tr>').join('');
+    const body=exported.rows.map(row=>'<tr>'+row.map(value=>'<td>'+escape(spreadsheetSafe(value))+'</td>').join('')+'</tr>').join('');
     const html='<html><head><meta charset="utf-8"></head><body><h2>ADSSU ROTC Unit</h2><h3>Formation Attendance Sheet</h3><p>'+
       escape(subtitle)+'</p><table border="1"><thead>'+head+'</thead><tbody>'+body+'</tbody></table></body></html>';
     return {__download:{filename:'ADSSU-ROTC-Formation-Attendance.xls',contentType:'application/vnd.ms-excel; charset=utf-8',content:String.fromCharCode(0xfeff)+html}};
