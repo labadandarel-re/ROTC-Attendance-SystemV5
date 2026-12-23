@@ -1,0 +1,390 @@
+import { deflateRawSync } from 'node:zlib';
+import { query } from '../db.js';
+import { ApiError, safeInteger, statusLabel } from '../http.js';
+import { requireRole } from '../sessions.js';
+
+function cleanXmlText(value) {
+  return String(value ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '');
+}
+export function xmlEscape(value) {
+  return cleanXmlText(value)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+}
+export function spreadsheetSafe(value) {
+  const text = cleanXmlText(value);
+  return /^[\u0000-\u0020]*[=+@-]/.test(text) ? "'" + text : text;
+}
+export function csvEscape(value) {
+  const text = spreadsheetSafe(value);
+  return '"' + text.replace(/"/g, '""') + '"';
+}
+function localTime(value) {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat('en-PH', {
+    timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit', hour12: true,
+  }).format(d);
+}
+function localDate(value) {
+  if (!value) return '';
+  const date = value instanceof Date
+    ? value
+    : new Date(/^\d{4}-\d{2}-\d{2}$/.test(String(value)) ? String(value) + 'T00:00:00+08:00' : value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return new Intl.DateTimeFormat('en-PH', {
+    timeZone: 'Asia/Manila', year: 'numeric', month: 'long', day: 'numeric',
+  }).format(date);
+}
+
+const crcTable = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n += 1) {
+    let c = n;
+    for (let k = 0; k < 8; k += 1) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+function crc32(buffer) {
+  let crc = 0xffffffff;
+  for (const byte of buffer) crc = crcTable[(crc ^ byte) & 0xff] ^ (crc >>> 8);
+  return (crc ^ 0xffffffff) >>> 0;
+}
+function zipFiles(entries) {
+  const local = [];
+  const central = [];
+  let offset = 0;
+  const now = new Date();
+  const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | Math.floor(now.getSeconds() / 2);
+  const dosDate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+
+  for (const entry of entries) {
+    const name = Buffer.from(entry.name, 'utf8');
+    const raw = Buffer.from(entry.content, 'utf8');
+    const packed = deflateRawSync(raw, { level: 9 });
+    const crc = crc32(raw);
+
+    const header = Buffer.alloc(30);
+    header.writeUInt32LE(0x04034b50, 0);
+    header.writeUInt16LE(20, 4);
+    header.writeUInt16LE(0x0800, 6);
+    header.writeUInt16LE(8, 8);
+    header.writeUInt16LE(dosTime, 10);
+    header.writeUInt16LE(dosDate, 12);
+    header.writeUInt32LE(crc, 14);
+    header.writeUInt32LE(packed.length, 18);
+    header.writeUInt32LE(raw.length, 22);
+    header.writeUInt16LE(name.length, 26);
+    header.writeUInt16LE(0, 28);
+    local.push(header, name, packed);
+
+    const centralHeader = Buffer.alloc(46);
+    centralHeader.writeUInt32LE(0x02014b50, 0);
+    centralHeader.writeUInt16LE(20, 4);
+    centralHeader.writeUInt16LE(20, 6);
+    centralHeader.writeUInt16LE(0x0800, 8);
+    centralHeader.writeUInt16LE(8, 10);
+    centralHeader.writeUInt16LE(dosTime, 12);
+    centralHeader.writeUInt16LE(dosDate, 14);
+    centralHeader.writeUInt32LE(crc, 16);
+    centralHeader.writeUInt32LE(packed.length, 20);
+    centralHeader.writeUInt32LE(raw.length, 24);
+    centralHeader.writeUInt16LE(name.length, 28);
+    centralHeader.writeUInt16LE(0, 30);
+    centralHeader.writeUInt16LE(0, 32);
+    centralHeader.writeUInt16LE(0, 34);
+    centralHeader.writeUInt16LE(0, 36);
+    centralHeader.writeUInt32LE(0, 38);
+    centralHeader.writeUInt32LE(offset, 42);
+    central.push(centralHeader, name);
+
+    offset += header.length + name.length + packed.length;
+  }
+
+  const centralBuffer = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(0, 4);
+  end.writeUInt16LE(0, 6);
+  end.writeUInt16LE(entries.length, 8);
+  end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(centralBuffer.length, 12);
+  end.writeUInt32LE(offset, 16);
+  end.writeUInt16LE(0, 20);
+  return Buffer.concat([...local, centralBuffer, end]);
+}
+
+function wordParagraph(value, style = '') {
+  const pPr = style ? '<w:pPr><w:pStyle w:val="' + style + '"/></w:pPr>' : '';
+  return '<w:p>' + pPr + '<w:r><w:t xml:space="preserve">' + xmlEscape(value) + '</w:t></w:r></w:p>';
+}
+function wordCell(value, heading = false) {
+  const fill = heading ? '<w:shd w:fill="E7EBDD"/>' : '';
+  const bold = heading ? '<w:b/>' : '';
+  return '<w:tc><w:tcPr><w:tcW w:w="1500" w:type="dxa"/>' + fill +
+    '<w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:spacing w:after="0"/></w:pPr>' +
+    '<w:r><w:rPr>' + bold + '<w:sz w:val="18"/></w:rPr><w:t xml:space="preserve">' +
+    xmlEscape(value) + '</w:t></w:r></w:p></w:tc>';
+}
+export function createDocx(title, subtitle, rows) {
+  const headers = ['No.','Student ID','Cadet Name','Platoon','Formation','Status','IN','OUT'];
+  const tableRows = [headers, ...rows].map((row, index) => {
+    const cells = row.map(value => wordCell(value, index === 0)).join('');
+    const header = index === 0 ? '<w:trPr><w:tblHeader/></w:trPr>' : '';
+    return '<w:tr>' + header + cells + '</w:tr>';
+  }).join('');
+  const table = '<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/>' +
+    '<w:tblBorders><w:top w:val="single" w:sz="4" w:color="808080"/>' +
+    '<w:left w:val="single" w:sz="4" w:color="808080"/>' +
+    '<w:bottom w:val="single" w:sz="4" w:color="808080"/>' +
+    '<w:right w:val="single" w:sz="4" w:color="808080"/>' +
+    '<w:insideH w:val="single" w:sz="4" w:color="B0B0B0"/>' +
+    '<w:insideV w:val="single" w:sz="4" w:color="B0B0B0"/></w:tblBorders></w:tblPr>' +
+    '<w:tblGrid><w:gridCol w:w="500"/><w:gridCol w:w="1000"/><w:gridCol w:w="1700"/>' +
+    '<w:gridCol w:w="1000"/><w:gridCol w:w="1000"/><w:gridCol w:w="900"/>' +
+    '<w:gridCol w:w="900"/><w:gridCol w:w="900"/></w:tblGrid>' + tableRows + '</w:tbl>';
+  const documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+    '<w:body>' + wordParagraph('AGUSAN DEL SUR STATE UNIVERSITY ROTC UNIT','Title') +
+    wordParagraph(title,'Heading1') + wordParagraph(subtitle) +
+    wordParagraph('Prepared from the saved training-session roster. Attendance history is preserved.') +
+    table + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720"/></w:sectPr>' +
+    '</w:body></w:document>';
+  const styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+    '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/>' +
+    '<w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:sz w:val="20"/></w:rPr></w:style>' +
+    '<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/>' +
+    '<w:rPr><w:b/><w:sz w:val="28"/></w:rPr></w:style>' +
+    '<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/>' +
+    '<w:rPr><w:b/><w:sz w:val="24"/></w:rPr></w:style></w:styles>';
+  const types = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+    '<Default Extension="xml" ContentType="application/xml"/>' +
+    '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
+    '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>' +
+    '</Types>';
+  const rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>' +
+    '</Relationships>';
+  const docRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+    '</Relationships>';
+  return zipFiles([
+    {name:'[Content_Types].xml',content:types},
+    {name:'_rels/.rels',content:rels},
+    {name:'word/document.xml',content:documentXml},
+    {name:'word/styles.xml',content:styles},
+    {name:'word/_rels/document.xml.rels',content:docRels},
+  ]);
+}
+
+function safeSheetName(value, used) {
+  const base = String(value || 'Unassigned')
+    .replace(/[:\\/?*\[\]]/g, ' ')
+    .replace(/^'+|'+$/g, '')
+    .trim()
+    .slice(0, 31) || 'Platoon';
+  let name = base;
+  let suffix = 2;
+  while (used.has(name.toLowerCase())) {
+    const tail = ' ' + suffix++;
+    name = base.slice(0, 31 - tail.length) + tail;
+  }
+  used.add(name.toLowerCase());
+  return name;
+}
+
+function columnName(index) {
+  let n = index + 1;
+  let result = '';
+  while (n > 0) {
+    const remainder = (n - 1) % 26;
+    result = String.fromCharCode(65 + remainder) + result;
+    n = Math.floor((n - 1) / 26);
+  }
+  return result;
+}
+
+function worksheetXml(rows) {
+  const width = Math.max(1, ...rows.map(row => row.length));
+  const height = Math.max(1, rows.length);
+  const cells = rows.map((row, rowIndex) => {
+    const r = rowIndex + 1;
+    const values = row.map((value, colIndex) => {
+      const address = columnName(colIndex) + r;
+      // Inline strings prevent user-provided text from being interpreted as formulas.
+      return '<c r="' + address + '" t="inlineStr"><is><t xml:space="preserve">' +
+        xmlEscape(spreadsheetSafe(value)) + '</t></is></c>';
+    }).join('');
+    return '<row r="' + r + '">' + values + '</row>';
+  }).join('');
+  const lastCell = columnName(width - 1) + height;
+  const filter = rows.length > 1
+    ? '<autoFilter ref="A1:' + columnName(width - 1) + rows.length + '"/>'
+    : '';
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<dimension ref="A1:' + lastCell + '"/>' +
+    '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
+    '<sheetFormatPr defaultRowHeight="18"/>' +
+    '<sheetData>' + cells + '</sheetData>' + filter +
+    '<pageMargins left="0.25" right="0.25" top="0.5" bottom="0.5" header="0.2" footer="0.2"/>' +
+    '</worksheet>';
+}
+
+export function createXlsx(sheets) {
+  if (!Array.isArray(sheets) || !sheets.length || sheets.length > 100) {
+    throw new ApiError('The attendance workbook contains an invalid number of sheets.', 400);
+  }
+  const used = new Set();
+  const normalized = sheets.map((sheet, index) => ({
+    name: safeSheetName(sheet.name || 'Sheet ' + (index + 1), used),
+    rows: Array.isArray(sheet.rows) ? sheet.rows : [],
+  }));
+  const workbookSheets = normalized.map((sheet, index) =>
+    '<sheet name="' + xmlEscape(sheet.name) + '" sheetId="' + (index + 1) +
+    '" r:id="rId' + (index + 1) + '"/>'
+  ).join('');
+  const workbook = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
+    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+    '<bookViews><workbookView/></bookViews><sheets>' + workbookSheets + '</sheets></workbook>';
+  const workbookRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    normalized.map((sheet, index) =>
+      '<Relationship Id="rId' + (index + 1) +
+      '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" ' +
+      'Target="worksheets/sheet' + (index + 1) + '.xml"/>'
+    ).join('') + '</Relationships>';
+  const contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+    '<Default Extension="xml" ContentType="application/xml"/>' +
+    '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+    normalized.map((sheet, index) =>
+      '<Override PartName="/xl/worksheets/sheet' + (index + 1) +
+      '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+    ).join('') + '</Types>';
+  const rootRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+    '</Relationships>';
+  return zipFiles([
+    { name: '[Content_Types].xml', content: contentTypes },
+    { name: '_rels/.rels', content: rootRels },
+    { name: 'xl/workbook.xml', content: workbook },
+    { name: 'xl/_rels/workbook.xml.rels', content: workbookRels },
+    ...normalized.map((sheet, index) => ({
+      name: 'xl/worksheets/sheet' + (index + 1) + '.xml',
+      content: worksheetXml(sheet.rows),
+    })),
+  ]);
+}
+
+async function exportRows(sessionId) {
+  const sessionResult = await query(
+    'SELECT id,title,session_date,activity_type,location FROM training_sessions WHERE id=$1 LIMIT 1',
+    [sessionId],
+  );
+  const session = sessionResult.rows[0];
+  if (!session) throw new ApiError('Training session not found.',404);
+  const result = await query(
+    "SELECT c.cadet_number AS student_id,c.first_name,c.middle_name,c.last_name," +
+    "COALESCE(p.name,'Unassigned') AS platoon_name,COALESCE(f.name,'General') AS formation_name," +
+    "COALESCE(a.status,'not_recorded') AS status," +
+    "TO_CHAR(a.first_in_at AT TIME ZONE 'Asia/Manila','HH12:MI AM') AS time_in," +
+    "TO_CHAR(a.last_out_at AT TIME ZONE 'Asia/Manila','HH12:MI AM') AS time_out " +
+    "FROM session_roster sr JOIN cadets c ON c.id=sr.cadet_id " +
+    "LEFT JOIN platoons p ON p.id=sr.platoon_id_at_session " +
+    "LEFT JOIN formations f ON f.id=sr.formation_id_at_session " +
+    "LEFT JOIN attendance a ON a.session_id=sr.session_id AND a.cadet_id=sr.cadet_id " +
+    "WHERE sr.session_id=$1 AND sr.eligibility='eligible' " +
+    "ORDER BY f.name NULLS FIRST,p.name NULLS FIRST,c.last_name,c.first_name",
+    [sessionId],
+  );
+  const rows = result.rows.map((row,index) => [
+    String(index+1),row.student_id,
+    [row.first_name,row.middle_name,row.last_name].filter(Boolean).join(' '),
+    row.platoon_name,row.formation_name,
+    row.status==='not_recorded'?'Not Recorded':statusLabel(row.status),
+    row.time_in || '',row.time_out || '',
+  ]);
+  return {session,rows};
+}
+
+export async function handleAttendanceExport(req,res,url,user) {
+  requireRole(user,['admin']);
+  if ((req.method || 'GET') !== 'GET') throw new ApiError('Attendance exports use GET.',405);
+  const sessionId=safeInteger(url.searchParams.get('schedule_id'),'training session ID');
+  const exported=await exportRows(sessionId);
+  const session=exported.session;
+  const subtitle='Activity: '+session.title+' | Date: '+localDate(session.session_date)+
+    (session.location?' | Location: '+session.location:'');
+  const action=url.searchParams.get('action') || '';
+  const path=url.pathname.split('/').pop();
+
+  if(path==='attendance-export-data.php'){
+    return {success:true,data:exported.rows.map(row=>({
+      number:row[0],student_id:row[1],name:row[2],platoon_name:row[3],
+      formation_name:row[4],status:row[5],time_in:row[6],time_out:row[7],
+    })),session};
+  }
+  if(path==='attendance-export.php' || path==='attendance-export-docx.php'){
+    const filename='ROTC-Formation-Attendance.docx';
+    const content=createDocx('FORMATION ATTENDANCE SHEET',subtitle,exported.rows);
+    return {__download:{filename,contentType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',content}};
+  }
+  if(path==='attendance-export-xls.php'){
+    const headers=['No.','Student ID','Cadet Name','Platoon','Formation','Status','IN','OUT'];
+    const escape=xmlEscape;
+    const head='<tr>'+headers.map(value=>'<th>'+escape(value)+'</th>').join('')+'</tr>';
+    const body=exported.rows.map(row=>'<tr>'+row.map(value=>'<td>'+escape(spreadsheetSafe(value))+'</td>').join('')+'</tr>').join('');
+    const html='<html><head><meta charset="utf-8"></head><body><h2>ADSSU ROTC Unit</h2><h3>Formation Attendance Sheet</h3><p>'+
+      escape(subtitle)+'</p><table border="1"><thead>'+head+'</thead><tbody>'+body+'</tbody></table></body></html>';
+    return {__download:{filename:'ADSSU-ROTC-Formation-Attendance.xls',contentType:'application/vnd.ms-excel; charset=utf-8',content:String.fromCharCode(0xfeff)+html}};
+  }
+  if(path==='attendance-export-workbook.php'){
+    const headers=['No.','Student ID','Cadet Name','Platoon','Formation','Status','IN','OUT'];
+    const grouped=new Map();
+    for (const row of exported.rows) {
+      const platoon=String(row[3] || 'Unassigned');
+      if(!grouped.has(platoon)) grouped.set(platoon,[]);
+      grouped.get(platoon).push(row);
+    }
+    const sheets=[{name:'Class Record',rows:[headers,...exported.rows]}];
+    for(const [platoon,rows] of grouped.entries()) sheets.push({name:platoon,rows:[headers,...rows]});
+    const eventResult=await query(
+      "SELECT c.cadet_number AS student_id,c.first_name,c.last_name,e.event_type,"+
+      "TO_CHAR(e.occurred_at AT TIME ZONE 'Asia/Manila','HH12:MI AM') AS recorded_at,"+
+      "e.source,COALESCE(u.display_name,u.username,'System') AS officer_name,"+
+      "COALESCE(p.name,'Unassigned') AS platoon_name "+
+      "FROM attendance_events e JOIN cadets c ON c.id=e.cadet_id "+
+      "LEFT JOIN users u ON u.id=e.officer_id "+
+      "LEFT JOIN session_roster sr ON sr.session_id=e.session_id AND sr.cadet_id=e.cadet_id "+
+      "LEFT JOIN platoons p ON p.id=sr.platoon_id_at_session "+
+      "WHERE e.session_id=$1 ORDER BY e.occurred_at,e.id",
+      [sessionId],
+    );
+    const logHeaders=['Student ID','Cadet Name','Event','Recorded At','Source','Officer','Platoon'];
+    const logRows=eventResult.rows.map(row=>[
+      row.student_id,[row.first_name,row.last_name].filter(Boolean).join(' '),
+      row.event_type,row.recorded_at,row.source,row.officer_name,row.platoon_name,
+    ]);
+    sheets.push({name:'IN OUT Log',rows:[logHeaders,...logRows]});
+    const content=createXlsx(sheets);
+    return {__download:{filename:'ADSSU-ROTC-Formation-Attendance.xlsx',contentType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',content}};
+  }
+  if(path==='schedules-export.php'){
+    const headers=['Training date','Activity','Type','Location'];
+    const csv=[headers,...[[localDate(session.session_date),session.title,session.activity_type,session.location]]]
+      .map(row=>row.map(csvEscape).join(',')).join('\r\n');
+    return {__download:{filename:'ADSSU-ROTC-Formation-Attendance.xls',contentType:'application/vnd.ms-excel; charset=utf-8',content:String.fromCharCode(0xfeff)+html}};
+  }
+  throw new ApiError('Unsupported export request.',404);
+}

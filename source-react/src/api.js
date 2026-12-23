@@ -1,4 +1,4 @@
-// Resolve the PHP API for both Vite development and the XAMPP deployment.
+// Resolve the API for local PHP development and the deployed Vercel Node backend.
 function getApiBase() {
   if (window.ROTC_API_BASE) return new URL(window.ROTC_API_BASE, window.location.href);
 
@@ -29,7 +29,7 @@ function getApiBase() {
   return new URL(`${directory}api/`, window.location.origin);
 }
 
-// Sends a request to the PHP API, refreshes an expired CSRF token once, and returns JSON.
+// Sends an API request, refreshes an expired CSRF token once, and returns JSON.
 let csrfToken = '';
 
 async function refreshCsrfToken(apiBase) {
@@ -69,7 +69,10 @@ export async function api(path, method = 'GET', body) {
   try {
     response = await send();
   } catch {
-    throw new Error('Cannot connect to Apache. Start Apache in XAMPP, then open http://localhost/rotc/. MySQL is checked separately after the PHP API responds.');
+    if (import.meta.env.DEV) {
+      throw new Error('Cannot connect to the local Apache PHP API. Start Apache in XAMPP and open the local ROTC development URL.');
+    }
+    throw new Error('Cannot connect to the ROTC server. Check your internet connection and try again.');
   }
 
   let responseText = await response.text();
@@ -95,7 +98,10 @@ export async function api(path, method = 'GET', body) {
   if (!result) {
     const detail = responseText.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180);
     if (response.status === 404) {
-      throw new Error(`ROTC API folder not found (HTTP 404): ${endpointUrl.pathname}. The required files should be under C:\\xampp\\htdocs\\rotc\\api. Open http://localhost/rotc/ and make sure rotc\\index.html and rotc\\api\\auth.php exist.`);
+      if (import.meta.env.DEV) {
+        throw new Error(`Local ROTC API endpoint not found (HTTP 404): ${endpointUrl.pathname}. Check Apache/XAMPP routing and the local ROTC API folder.`);
+      }
+      throw new Error(`ROTC API endpoint not found (HTTP 404): ${endpointUrl.pathname}. The deployed Node API route may be missing or misconfigured.`);
     }
     throw new Error(`Invalid server response (HTTP ${response.status}) from ${endpointUrl.pathname}. ${detail || 'The response was empty.'}`);
   }
@@ -108,27 +114,56 @@ export async function api(path, method = 'GET', body) {
   return result;
 }
 
+function parseApiDate(value, dateOnly = false) {
+  if (!value) return null;
+  const raw = value instanceof Date ? value.toISOString() : String(value).trim();
+  if (!raw) return null;
+  if (dateOnly && /^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    const date = new Date(`${raw}T00:00:00+08:00`);
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/.test(raw)) {
+    const date = new Date(raw.replace(' ', 'T') + '+08:00');
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
+  const date = new Date(raw);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
 export function formatDate(value) {
   if (!value) return '-';
-  const d = new Date(`${String(value).slice(0, 10)}T00:00:00`);
-  return Number.isNaN(d.getTime()) ? String(value) : d.toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' });
+  const date = parseApiDate(value, true);
+  return date
+    ? date.toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'Asia/Manila' })
+    : String(value);
 }
 
 export function formatTime(value) {
   if (!value) return '-';
   const [h, m] = String(value).split(':');
   const hour = Number(h);
+  if (!Number.isInteger(hour) || hour < 0 || hour > 23 || !m) return String(value);
   return `${((hour + 11) % 12) + 1}:${m} ${hour >= 12 ? 'PM' : 'AM'}`;
 }
 
 export function formatDateTime(value) {
   if (!value) return '-';
-  const [d, t] = String(value).split(' ');
-  return `${formatDate(d)}, ${formatTime(t)}`;
+  const date = parseApiDate(value);
+  if (!date) {
+    const [day, time] = String(value).split(' ');
+    return time ? `${formatDate(day)}, ${formatTime(time)}` : String(value);
+  }
+  const dateLabel = date.toLocaleDateString('en-PH', {
+    year: 'numeric', month: 'short', day: 'numeric', timeZone: 'Asia/Manila',
+  });
+  const timeLabel = date.toLocaleTimeString('en-PH', {
+    hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Manila',
+  });
+  return `${dateLabel}, ${timeLabel}`;
 }
 
 export const statuses = ['Present', 'Late', 'Absent', 'Excused'];
-export const todayISO = () => new Date().toLocaleDateString('en-CA');
+export const todayISO = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
 
 
 // Authenticated downloads preserve the PHP session cookie and surface JSON errors.

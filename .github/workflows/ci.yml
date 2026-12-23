@@ -16,6 +16,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.sha || github.sha }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -30,11 +32,17 @@ jobs:
           php-version: '8.2'
           extensions: pdo, pdo_mysql, mbstring
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
 
       - name: Run frontend unit tests
         run: npm test
+
+      - name: Check Node API syntax
+        run: find server api -type f -name '*.js' -print0 | xargs -0 -n1 node --check
+
+      - name: Run Node backend foundation tests
+        run: node --test server/tests/*.test.js
 
       - name: Run PHP feature and schema-safety tests
         run: npm run test:php
