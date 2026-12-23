@@ -9,9 +9,23 @@ function requestIp(req) {
 
 const blockedKeys = new Set(['password', 'password_hash', 'temporary_password', 'qr_code', 'qr_token', 'token', 'secret', 'database_url']);
 
-function safeDetails(input) {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) return {};
-  return Object.fromEntries(Object.entries(input).filter(([key]) => !blockedKeys.has(String(key).toLowerCase())).slice(0, 30));
+function safeDetails(input, depth = 0) {
+  if (depth > 4 || input === null || input === undefined) return input ?? null;
+  if (Array.isArray(input)) return input.slice(0, 30).map(value => safeDetails(value, depth + 1));
+  if (typeof input === 'object') {
+    const output = {};
+    for (const [key, value] of Object.entries(input).slice(0, 30)) {
+      const normalized = String(key).toLowerCase();
+      if (blockedKeys.has(normalized) || normalized.includes('password') ||
+          normalized.includes('token') || normalized.includes('secret') ||
+          normalized.includes('credential') || normalized.includes('database_url')) continue;
+      output[key.slice(0, 80)] = safeDetails(value, depth + 1);
+    }
+    return output;
+  }
+  if (typeof input === 'string') return input.slice(0, 1000);
+  if (typeof input === 'number' || typeof input === 'boolean') return input;
+  return String(input).slice(0, 1000);
 }
 
 export async function auditEvent(req, user, action, entityType, entityId = null, details = {}) {
