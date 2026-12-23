@@ -17,7 +17,7 @@ if ($role !== 'admin' && ((int)$row['is_active'] !== 1 || $row['archived_at'] !=
 $relative = str_replace('\\', '/', trim((string)($row['photo_path'] ?? '')));
 $relative = preg_replace('#^/?rotc/#i', '', $relative);
 $relative = ltrim($relative, '/');
-$expected = '/^uploads\/cadet-photos\/cadet_' . $cadetId . '(?:[_-][A-Za-z0-9_-]{1,80})?\.(?:jpg|jpeg|png|webp)$/i';
+$expected = '/^uploads\/cadet-photos\/cadet_' . $cadetId . '(?:_[a-f0-9]{12})?\.(?:jpg|jpeg|png|webp)$/i';
 if ($relative === '' || !preg_match($expected, $relative)) fail('A saved cadet photo was not found.', 404);
 $uploadRoot = realpath(__DIR__ . '/../uploads/cadet-photos');
 $filePath = realpath(__DIR__ . '/../' . $relative);
