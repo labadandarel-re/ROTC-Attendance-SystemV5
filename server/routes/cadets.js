@@ -255,11 +255,15 @@ export async function handleCadets(req, res, url, user, body) {
         [fields.student_id, fields.first_name, fields.middle_name, fields.last_name, fields.suffix, fields.course,
           fields.year_level, fields.platoon_id, fields.contact_no, fields.address, fields.email, fields.facebook, id],
       );
-      if (previous.rows[0].platoon_id !== fields.platoon_id) {
+      const previousPlatoonId = previous.rows[0].platoon_id === null ? null : Number(previous.rows[0].platoon_id);
+      if (previousPlatoonId !== null && previousPlatoonId !== fields.platoon_id) {
+        throw new ApiError('Platoon transfers are disabled. An assigned cadet cannot be moved to another platoon.', 409);
+      }
+      if (previousPlatoonId === null && fields.platoon_id !== null) {
         await tx.query(
           `INSERT INTO cadet_formation_history (cadet_id,from_platoon_id,to_platoon_id,changed_by,reason)
-           VALUES ($1,$2,$3,$4,'Platoon assignment updated by Admin / S1.')`,
-          [id, previous.rows[0].platoon_id, fields.platoon_id, user.user_id],
+           VALUES ($1,NULL,$2,$3,'Initial platoon assignment during registration update.')`,
+          [id, fields.platoon_id, user.user_id],
         );
       }
       if (body.photo_data) await saveCadetPhoto(tx, id, body.photo_data);
