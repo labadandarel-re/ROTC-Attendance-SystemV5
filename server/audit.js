@@ -1,9 +1,10 @@
+import { isIP } from 'node:net';
 import { query } from './db.js';
 
 function requestIp(req) {
   const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
   const candidate = forwarded || String(req.headers['x-real-ip'] || req.socket?.remoteAddress || '').trim();
-  return candidate && candidate.length <= 45 ? candidate : null;
+  return candidate && candidate.length <= 45 && isIP(candidate) ? candidate : null;
 }
 
 const blockedKeys = new Set(['password', 'password_hash', 'temporary_password', 'qr_code', 'qr_token', 'token', 'secret', 'database_url']);
