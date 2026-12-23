@@ -130,4 +130,4 @@ Before Production cutover, require all of the following:
 - A separately generated Production database URL, session secret, and QR V2 key.
 - An approved restore and rollback plan.
 
-The XLSX workbook export and secure database backup download/restore are not implemented in the Node migration candidate. Do not label the migration Production-ready until feature parity or an approved alternative is complete.
+The Node migration candidate now includes a real multi-sheet XLSX attendance workbook (class record, platoon sheets, and IN/OUT log). Secure database backup download/restore is still not implemented; use Supabase-managed backups. Do not label the migration Production-ready until all remaining feature parity and runtime acceptance checks pass.
