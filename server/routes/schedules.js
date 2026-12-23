@@ -5,7 +5,7 @@ import { requireRole } from '../sessions.js';
 
 function dateValue(value) {
   const raw = String(value || '').trim();
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(raw) || Number.isNaN(Date.parse(raw + 'T00:00:00Z'))) fail('Enter a valid training date.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw) || Number.isNaN(Date.parse(raw + 'T00:00:00Z'))) fail('Enter a valid training date.');
   return raw;
 }
 function timeValue(value, field) {
