@@ -48,7 +48,7 @@ export async function handleReports(req,res,url,user) {
   const action=url.searchParams.get('action');
   if(action==='csv'){
     const headers=['Date','Student ID','Last Name','First Name','Course','Year Level','Training','Platoon','Status','IN','OUT'];
-    const csvCell=value=>'"'+String(value??'').replace(/"/g,'""')+'"';
+    const csvCell=value=>{const text=String(value??'');const first=text[0];const safe=first && '=-+@\t\r'.includes(first) ? "'"+text : text;return '"'+safe.replace(/"/g,'""')+'"';};
     const lines=[headers,...data.map(row=>[
       row.training_date,row.student_id,row.last_name,row.first_name,row.course,row.year_level,
       row.activity_name,row.platoon_name,row.status,row.first_in_at,row.last_out_at,
