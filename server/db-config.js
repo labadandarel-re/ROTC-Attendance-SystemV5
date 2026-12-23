@@ -52,6 +52,8 @@ export function databasePoolConfig(env = process.env) {
     connectionTimeoutMillis: 10_000,
     statement_timeout: 15_000,
     application_name: 'adssu-rotc-api',
+    // Set this per connection so every unqualified query is confined to the isolated V5 staging schema.
+    options: '-c search_path=rotc_v5_stage,public',
     keepAlive: true,
   };
 }
