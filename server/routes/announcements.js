@@ -42,10 +42,10 @@ async function getAdminDetail(id) {
     query(
       "SELECT COUNT(DISTINCT c.id)::int AS recipient_count," +
       "COUNT(DISTINCT ar.cadet_id)::int AS read_count " +
-      "FROM cadets c LEFT JOIN platoons p ON p.id=c.platoon_id " +
-      "LEFT JOIN announcement_reads ar ON ar.cadet_id=c.id AND ar.announcement_id=$1 " +
-      "WHERE c.is_active=TRUE AND c.archived_at IS NULL AND " +
-      audienceCondition('a','c','p') + " AND EXISTS (SELECT 1 FROM announcements a WHERE a.id=$1)",
+      "FROM announcements a JOIN cadets c ON c.is_active=TRUE AND c.archived_at IS NULL " +
+      "LEFT JOIN platoons p ON p.id=c.platoon_id " +
+      "LEFT JOIN announcement_reads ar ON ar.cadet_id=c.id AND ar.announcement_id=a.id " +
+      "WHERE a.id=$1 AND " + audienceCondition('a','c','p'),
       [id],
     ),
   ]);
