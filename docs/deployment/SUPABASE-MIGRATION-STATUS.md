@@ -1,77 +1,70 @@
-# Supabase migration status for V5.3
+# ROTC V5 Node.js / Supabase migration status
 
-**Status: staging schema prepared; Node API and production cutover are not complete.**
+**Status: migration implementation branch only. Not production-ready. Do not merge or promote yet.**
 
-## Verified Supabase staging state (2026-12-23)
+Last verified: 2026-12-23. This document distinguishes implemented source from tested runtime behavior.
+
+## Supabase staging state
 
 Project: `ROTC` (`mhfifeyqgczdkyljdskd`), region `us-east-1`, PostgreSQL 17.
 
-- The isolated `rotc_v5_stage` schema contains 23 tables.
-- RLS is enabled on all 23 staging tables.
-- The `rotc_v5_app` role has schema USAGE and table privileges for server-side access. Its RLS policies are scoped to that role.
-- The application role is now **LOGIN-enabled** after the owner ran the password-setting SQL in Supabase. The password is intentionally not recorded in this repository. Do not use the default `postgres` account as the application identity.
-- The application role does not have `BYPASSRLS`.
-- `anon`, `authenticated`, and `service_role` have no schema USAGE on `rotc_v5_stage`.
-- The existing `public` schema and its 11 legacy tables were not modified by this staging preparation.
-- Staging has no migrated live cadet, user, photo, or attendance data.
-- The three staging migrations are recorded:
-  - `20261223084556_create_rotc_v5_stage_schema_foundation`
-  - `20261223084642_add_rotc_v5_stage_foreign_key_indexes`
-  - `20261223084745_protect_rotc_v5_stage_event_history`
+- The isolated `rotc_v5_stage` schema contains **24 tables**.
+- RLS is enabled on all 24 staging tables.
+- The `rotc_v5_app` role is LOGIN-enabled and does not have `BYPASSRLS`.
+- The application role has schema usage and the required table grants; audit and attendance-event history remain protected against app-role update/delete operations.
+- `anon`, `authenticated`, and `service_role` do not have schema usage on `rotc_v5_stage`.
+- The application role has no persistent role-level `search_path` setting. The Node pool now explicitly sends `options=-c search_path=rotc_v5_stage,public` for each connection; this still needs a successful runtime connection check.
+- The existing `public` schema and its 11 legacy tables were not modified by the staging work.
+- The staging schema is empty of migrated live users, cadets, QR assignments, attendance records, and photos. The private photo table is empty too.
 
-## Supabase transaction pooler details
+Stage migrations recorded:
 
-Verified from the project's Connect dialog:
+- `20261223084556_create_rotc_v5_stage_schema_foundation`
+- `20261223084642_add_rotc_v5_stage_foreign_key_indexes`
+- `20261223084745_protect_rotc_v5_stage_event_history`
+- `20261223092011_add_private_cadet_photo_storage`
 
-- Connection mode: **Shared pooler — Transaction**
-- Host: `aws-2-us-east-1.pooler.supabase.com`
-- Port: `6543`
-- Database: `postgres`
-- Project reference: `mhfifeyqgczdkyljdskd`
-- Shared pooler username format is `<database-role>.<project-ref>`; for the dedicated application role use `rotc_v5_app.mhfifeyqgczdkyljdskd`.
-- The displayed `[YOUR-DATABASE-PASSWORD]` is a placeholder, not a usable credential.
+The photo table stores validated JPEG/PNG/WEBP bytes in a private table protected by RLS; there is no public photo bucket.
 
-Supabase recommends transaction mode for serverless functions. Keep the Node connection pool small (one client per warm serverless instance) and do not use named/prepared statements with the shared transaction pooler. See [Supabase connection guidance](https://supabase.com/docs/guides/database/connecting-to-postgres).
+## Vercel Preview configuration
 
-## Vercel preview configuration
+Preview variables scoped to branch `feature/node-supabase-backend`:
 
-The following variables have been added to the Vercel **Preview** environment, scoped to Git branch `feature/node-supabase-backend`:
+- `PGSSL=require`
+- `PG_POOL_MAX=1`
+- encrypted `SESSION_SECRET`
 
-- `PGSSL=require` (plain setting)
-- `PG_POOL_MAX=1` (plain setting)
-- `SESSION_SECRET` (sensitive, encrypted at rest; a unique random secret of at least 32 bytes)
+**Missing:** `DATABASE_URL`. Therefore the Node API cannot connect to Supabase at runtime yet. The required value must use the dedicated `rotc_v5_app` login through the shared transaction pooler on port `6543`, with TLS. Do not put this staging URL in Production.
 
-The following variable is still missing and is required for a database connection:
+Set the connection string directly in Vercel as an encrypted Preview variable. Do not paste it into chat, GitHub, source files, logs, or this document. Do not use the project `postgres` superuser for the app.
 
-- `DATABASE_URL`: `postgresql://rotc_v5_app.mhfifeygczdkyljdskd:<URL-SAFE-ROLE-PASSWORD>@aws-2-us-east-1.pooler.supabase.com:6543/postgres?sslmode=require`
+## Implemented in the migration branch
 
-The role has LOGIN enabled, but the password configured in Supabase is not available to the deployment configuration. Set or rotate a strong password for the dedicated application role in Supabase SQL Editor, then add the matching encrypted `DATABASE_URL` in Vercel Preview. Never paste that value into GitHub, this document, chat, or a source file:
+The React frontend continues to use its existing PHP-style `/api/*.php` paths. The Node handler is now wired for:
 
-```sql
-ALTER ROLE rotc_v5_app WITH LOGIN PASSWORD '<PASTE-NEW-URL-SAFE-PASSWORD-HERE>';
-ALTER ROLE rotc_v5_app IN DATABASE postgres
-  SET search_path = rotc_v5_stage, public;
-```
+- Login/logout, database sessions, CSRF, temporary-password change and scrypt password hashes.
+- Cadet registration/list/edit/archive/restore, linked cadet credentials, bulk import, permanent QR token issuance and private photo upload/display.
+- Platoons, attendance-officer accounts and stations, training sessions and saved roster snapshots.
+- QR IN/OUT, manual attendance events, attendance summaries, offline roster and idempotent offline sync.
+- Attendance correction requests and review, targeted announcements and read receipts.
+- Dashboard, filtered reports, CSV and Excel-compatible/Word attendance exports, and audit log reads.
 
-Then add `DATABASE_URL` and `SESSION_SECRET` as **Encrypted** Vercel environment variables for **Preview only**, scoped to `feature/node-supabase-backend`. Do not add these staging credentials to Production. Do not use the default `postgres` login for the application.
+This is an implementation inventory only. A route existing in source is not evidence of successful SQL execution or frontend compatibility.
 
-## Application migration status
+## Verification still required
 
-The current V5.3.3 frontend still calls PHP-compatible endpoints (for example `/api/auth.php`, `/api/cadets.php`, and `/api/attendance.php`). The Vercel catch-all currently proxies those requests to the PHP origin. The Node database helper and security helpers are only an initial foundation; they are not a complete backend.
-
-Not yet implemented or verified:
-
-- PostgreSQL driver dependency and lockfile update.
-- Live private runtime database connection from a Vercel preview function.
-- Node API router preserving the frontend's existing PHP-compatible paths and response contracts.
-- Login, logout, session persistence, CSRF validation and role enforcement.
-- Cadet, platoon, officer, schedule, attendance, correction, announcement, report, export and photo routes.
-- QR token migration/reissue plan and durable private photo storage.
-- Data migration rehearsal and reconciliation against a verified MariaDB backup.
-- End-to-end tests against a non-production Supabase dataset.
+- A real authenticated Vercel Preview connection to the staging schema, with the health endpoint showing `rotc_v5_stage`.
+- End-to-end login, session renewal/expiry, CSRF, role permissions, cadet CRUD, QR scan, attendance transitions, offline replay, photos, announcements, corrections, dashboard and exports using synthetic staging fixtures.
+- Data migration rehearsal from a verified MariaDB backup and row-count/hash reconciliation before any real data is moved.
+- Confirmed handling for legacy PHP password hashes and existing QR assignments; legacy passwords must be reset and QR signing material must not be reused if it was exposed.
+- Complete export parity: the XLSX workbook route remains intentionally unavailable (501) in this branch; only the implemented Word and Excel-compatible CSV/HTML exports are available.
+- System backup download remains disabled in the Node branch; use Supabase-managed backup procedures until a secure export/restore workflow is separately implemented and tested.
+- Full CI green and review of the build artifact, followed by staged acceptance testing.
 
 ## Production safety
 
-Do not configure the PHP origin to point at Supabase. Do not change the production alias, remove deployment protection, import the MariaDB fresh-install SQL, copy real cadet records into staging, or disable legacy APIs until route parity and data reconciliation tests pass.
-
-Production must remain on the existing backend until the Node API is complete and tested. The staging schema is currently empty and isolated.
+- Production currently remains on the existing `main` deployment and legacy backend.
+- This migration branch is isolated and PR #2 is a draft.
+- No production database URL, environment variable, domain alias, or live data has been changed.
+- Do not merge, promote, or alias this branch to Production until all verification items above pass.
+- Do not import destructive MariaDB fresh-install SQL into Supabase or into the existing production database.
