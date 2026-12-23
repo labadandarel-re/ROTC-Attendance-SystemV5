@@ -232,7 +232,7 @@ export async function handleAttendanceExport(req,res,url,user) {
       formation_name:row[4],status:row[5],time_in:row[6],time_out:row[7],
     })),session};
   }
-  if(path==='attendance-export.php'){
+  if(path==='attendance-export.php' || path==='attendance-export-docx.php'){
     const filename='ROTC-Formation-Attendance.docx';
     const content=createDocx('FORMATION ATTENDANCE SHEET',subtitle,exported.rows);
     return {__download:{filename,contentType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',content}};
