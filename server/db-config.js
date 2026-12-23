@@ -25,6 +25,14 @@ export function databasePoolConfig(env = process.env) {
     throw new Error('PGSSL must be require, verify-full, no-verify, or disable.');
   }
 
+  // Keep TLS settings in one place. node-postgres lets SSL query parameters in
+  // DATABASE_URL override the explicit ssl object, which can unexpectedly turn
+  // Supabase's pooler certificate chain validation on and fail with
+  // SELF_SIGNED_CERT_IN_CHAIN. Strip those URL options and apply PGSSL below.
+  for (const key of ['sslmode', 'sslcert', 'sslkey', 'sslrootcert', 'uselibpqcompat']) {
+    url.searchParams.delete(key);
+  }
+
   // Vercel functions must use Supabase's shared transaction pooler and the
   // restricted application login, not a broad postgres/superuser connection.
   if (env.VERCEL === '1') {
@@ -40,19 +48,21 @@ export function databasePoolConfig(env = process.env) {
     }
   }
 
+  // "require" encrypts the connection without validating the pooler's
+  // certificate chain; "verify-full" additionally validates the certificate.
+  // Both modes keep TLS enabled. "no-verify" is retained as an explicit alias.
   const ssl = sslMode === 'disable'
     ? false
-    : { rejectUnauthorized: sslMode !== 'no-verify' };
+    : { rejectUnauthorized: sslMode === 'verify-full' };
 
   return {
-    connectionString,
+    connectionString: url.toString(),
     ssl,
     max,
     idleTimeoutMillis: 10_000,
     connectionTimeoutMillis: 10_000,
     statement_timeout: 15_000,
     application_name: 'adssu-rotc-api',
-    // Set this per connection so every unqualified query is confined to the isolated V5 staging schema.
     options: '-c search_path=rotc_v5_stage,public',
     keepAlive: true,
   };
