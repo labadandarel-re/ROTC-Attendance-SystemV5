@@ -16,9 +16,15 @@ test('requires a PostgreSQL connection string', () => {
 test('accepts Supabase transaction pooler and restricted app role on Vercel', () => {
   const config = databasePoolConfig(base);
   assert.equal(config.max, 1);
-  assert.equal(config.ssl.rejectUnauthorized, true);
+  assert.equal(config.ssl.rejectUnauthorized, false);
+  assert.equal(new URL(config.connectionString).searchParams.has('sslmode'), false);
   assert.equal(config.connectionTimeoutMillis, 10_000);
   assert.equal(config.options, '-c search_path=rotc_v5_stage,public');
+});
+
+test('supports explicit full certificate verification when requested', () => {
+  const config = databasePoolConfig({ ...base, PGSSL: 'verify-full' });
+  assert.equal(config.ssl.rejectUnauthorized, true);
 });
 
 test('rejects direct or session pooler URLs on Vercel', () => {
