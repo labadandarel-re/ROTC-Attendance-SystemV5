@@ -111,23 +111,52 @@ export async function api(path, method = 'GET', body) {
   return result;
 }
 
+function parseApiDate(value, dateOnly = false) {
+  if (!value) return null;
+  const raw = value instanceof Date ? value.toISOString() : String(value).trim();
+  if (!raw) return null;
+  if (dateOnly && /^\\d{4}-\\d{2}-\\d{2}$/.test(raw)) {
+    const date = new Date(`${raw}T00:00:00+08:00`);
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
+  if (/^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}(:\\d{2})?$/.test(raw)) {
+    const date = new Date(raw.replace(' ', 'T') + '+08:00');
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
+  const date = new Date(raw);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
 export function formatDate(value) {
   if (!value) return '-';
-  const d = new Date(`${String(value).slice(0, 10)}T00:00:00`);
-  return Number.isNaN(d.getTime()) ? String(value) : d.toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' });
+  const date = parseApiDate(value, true);
+  return date
+    ? date.toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'Asia/Manila' })
+    : String(value);
 }
 
 export function formatTime(value) {
   if (!value) return '-';
   const [h, m] = String(value).split(':');
   const hour = Number(h);
+  if (!Number.isInteger(hour) || hour < 0 || hour > 23 || !m) return String(value);
   return `${((hour + 11) % 12) + 1}:${m} ${hour >= 12 ? 'PM' : 'AM'}`;
 }
 
 export function formatDateTime(value) {
   if (!value) return '-';
-  const [d, t] = String(value).split(' ');
-  return `${formatDate(d)}, ${formatTime(t)}`;
+  const date = parseApiDate(value);
+  if (!date) {
+    const [day, time] = String(value).split(' ');
+    return time ? `${formatDate(day)}, ${formatTime(time)}` : String(value);
+  }
+  const dateLabel = date.toLocaleDateString('en-PH', {
+    year: 'numeric', month: 'short', day: 'numeric', timeZone: 'Asia/Manila',
+  });
+  const timeLabel = date.toLocaleTimeString('en-PH', {
+    hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Manila',
+  });
+  return `${dateLabel}, ${timeLabel}`;
 }
 
 export const statuses = ['Present', 'Late', 'Absent', 'Excused'];
