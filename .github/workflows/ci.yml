@@ -36,6 +36,9 @@ jobs:
       - name: Run frontend unit tests
         run: npm test
 
+      - name: Run Node backend foundation tests
+        run: node --test server/tests/*.test.js
+
       - name: Run PHP feature and schema-safety tests
         run: npm run test:php
 
