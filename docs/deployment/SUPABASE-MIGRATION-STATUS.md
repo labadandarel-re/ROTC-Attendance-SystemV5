@@ -23,6 +23,7 @@ Stage migrations recorded:
 - `20261223084642_add_rotc_v5_stage_foreign_key_indexes`
 - `20261223084745_protect_rotc_v5_stage_event_history`
 - `20261223092011_add_private_cadet_photo_storage`
+- `20261223093600_document_v2_cadet_qr_token_storage`
 
 The photo table stores validated JPEG/PNG/WEBP bytes in a private table protected by RLS; there is no public photo bucket.
 
@@ -34,7 +35,7 @@ Preview variables scoped to branch `feature/node-supabase-backend`:
 - `PG_POOL_MAX=1`
 - encrypted `SESSION_SECRET`
 
-**Missing:** `DATABASE_URL`. Therefore the Node API cannot connect to Supabase at runtime yet. The required value must use the dedicated `rotc_v5_app` login through the shared transaction pooler on port `6543`, with TLS. Do not put this staging URL in Production.
+**Missing:** `DATABASE_URL`. Also missing from Preview: `CADET_QR_SECRET_V2_BASE64` (Preview temporarily derives a domain-separated key from its branch-scoped `SESSION_SECRET`; Production does not permit this fallback). Therefore the Node API cannot connect to Supabase at runtime yet. The required value must use the dedicated `rotc_v5_app` login through the shared transaction pooler on port `6543`, with TLS. Do not put this staging URL in Production.
 
 Set the connection string directly in Vercel as an encrypted Preview variable. Do not paste it into chat, GitHub, source files, logs, or this document. Do not use the project `postgres` superuser for the app.
 
@@ -59,7 +60,8 @@ This is an implementation inventory only. A route existing in source is not evid
 - Confirmed handling for legacy PHP password hashes and existing QR assignments; legacy passwords must be reset and QR signing material must not be reused if it was exposed.
 - Complete export parity: the XLSX workbook route remains intentionally unavailable (501) in this branch; only the implemented Word and Excel-compatible CSV/HTML exports are available.
 - System backup download remains disabled in the Node branch; use Supabase-managed backup procedures until a secure export/restore workflow is separately implemented and tested.
-- Full CI green and review of the build artifact, followed by staged acceptance testing.
+- Full CI is green on the current migration commit and the Vercel Preview build is READY. These are build checks only; the missing `DATABASE_URL` means the backend has not passed a runtime database test.
+- Review of the build artifact, followed by staged acceptance testing.
 
 ## Production safety
 
