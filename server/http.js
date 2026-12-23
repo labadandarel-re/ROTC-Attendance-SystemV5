@@ -20,8 +20,16 @@ export async function readJsonBody(req, maxBytes = 1024 * 1024) {
   if (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) return req.body;
   if (Buffer.isBuffer(req.body)) {
     if (req.body.length > maxBytes) throw new ApiError('Request body is too large.', 413);
-    try { return JSON.parse(req.body.toString('utf8') || '{}'); }
-    catch { throw new ApiError('Request body must contain valid JSON.', 400); }
+    try {
+      const value = JSON.parse(req.body.toString('utf8') || '{}');
+      if (!value || typeof value !== 'object' || Array.isArray(value)) {
+        throw new ApiError('Request body must be a JSON object.', 400);
+      }
+      return value;
+    } catch (error) {
+      if (error instanceof ApiError) throw error;
+      throw new ApiError('Request body must contain valid JSON.', 400);
+    }
   }
 
   const contentLength = Number(req.headers['content-length'] || 0);
