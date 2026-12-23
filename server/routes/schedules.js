@@ -1,6 +1,6 @@
 import { query, withTransaction } from '../db.js';
 import { auditEvent } from '../audit.js';
-import { ApiError, fail, safeInteger } from '../http.js';
+import { ApiError, fail, safeInteger, statusLabel } from '../http.js';
 import { requireRole } from '../sessions.js';
 
 function dateValue(value) {
@@ -119,7 +119,7 @@ export async function handleSchedules(req, res, url, user, body) {
         LIMIT 500`,
       params,
     );
-    return { success: true, data: result.rows };
+    return { success: true, data: result.rows.map(row => ({ ...row, session_status: statusLabel(row.session_status) })) };
   }
 
   if (user.role === 'attendance_officer') throw new ApiError('Attendance Officers may only view open sessions.',403);
