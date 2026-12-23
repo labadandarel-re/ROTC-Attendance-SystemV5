@@ -184,6 +184,109 @@ export function createDocx(title, subtitle, rows) {
   ]);
 }
 
+function safeSheetName(value, used) {
+  const base = String(value || 'Unassigned')
+    .replace(/[:\\/?*\[\]]/g, ' ')
+    .replace(/^'+|'+$/g, '')
+    .trim()
+    .slice(0, 31) || 'Platoon';
+  let name = base;
+  let suffix = 2;
+  while (used.has(name.toLowerCase())) {
+    const tail = ' ' + suffix++;
+    name = base.slice(0, 31 - tail.length) + tail;
+  }
+  used.add(name.toLowerCase());
+  return name;
+}
+
+function columnName(index) {
+  let n = index + 1;
+  let result = '';
+  while (n > 0) {
+    const remainder = (n - 1) % 26;
+    result = String.fromCharCode(65 + remainder) + result;
+    n = Math.floor((n - 1) / 26);
+  }
+  return result;
+}
+
+function worksheetXml(rows) {
+  const width = Math.max(1, ...rows.map(row => row.length));
+  const height = Math.max(1, rows.length);
+  const cells = rows.map((row, rowIndex) => {
+    const r = rowIndex + 1;
+    const values = row.map((value, colIndex) => {
+      const address = columnName(colIndex) + r;
+      // Inline strings prevent user-provided text from being interpreted as formulas.
+      return '<c r="' + address + '" t="inlineStr"><is><t xml:space="preserve">' +
+        xmlEscape(spreadsheetSafe(value)) + '</t></is></c>';
+    }).join('');
+    return '<row r="' + r + '">' + values + '</row>';
+  }).join('');
+  const lastCell = columnName(width - 1) + height;
+  const filter = rows.length > 1
+    ? '<autoFilter ref="A1:' + columnName(width - 1) + rows.length + '"/>'
+    : '';
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<dimension ref="A1:' + lastCell + '"/>' +
+    '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
+    '<sheetFormatPr defaultRowHeight="18"/>' +
+    '<sheetData>' + cells + '</sheetData>' + filter +
+    '<pageMargins left="0.25" right="0.25" top="0.5" bottom="0.5" header="0.2" footer="0.2"/>' +
+    '</worksheet>';
+}
+
+export function createXlsx(sheets) {
+  if (!Array.isArray(sheets) || !sheets.length || sheets.length > 100) {
+    throw new ApiError('The attendance workbook contains an invalid number of sheets.', 400);
+  }
+  const used = new Set();
+  const normalized = sheets.map((sheet, index) => ({
+    name: safeSheetName(sheet.name || 'Sheet ' + (index + 1), used),
+    rows: Array.isArray(sheet.rows) ? sheet.rows : [],
+  }));
+  const workbookSheets = normalized.map((sheet, index) =>
+    '<sheet name="' + xmlEscape(sheet.name) + '" sheetId="' + (index + 1) +
+    '" r:id="rId' + (index + 1) + '"/>'
+  ).join('');
+  const workbook = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
+    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+    '<bookViews><workbookView/></bookViews><sheets>' + workbookSheets + '</sheets></workbook>';
+  const workbookRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    normalized.map((sheet, index) =>
+      '<Relationship Id="rId' + (index + 1) +
+      '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" ' +
+      'Target="worksheets/sheet' + (index + 1) + '.xml"/>'
+    ).join('') + '</Relationships>';
+  const contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+    '<Default Extension="xml" ContentType="application/xml"/>' +
+    '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+    normalized.map((sheet, index) =>
+      '<Override PartName="/xl/worksheets/sheet' + (index + 1) +
+      '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+    ).join('') + '</Types>';
+  const rootRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+    '</Relationships>';
+  return zipFiles([
+    { name: '[Content_Types].xml', content: contentTypes },
+    { name: '_rels/.rels', content: rootRels },
+    { name: 'xl/workbook.xml', content: workbook },
+    { name: 'xl/_rels/workbook.xml.rels', content: workbookRels },
+    ...normalized.map((sheet, index) => ({
+      name: 'xl/worksheets/sheet' + (index + 1) + '.xml',
+      content: worksheetXml(sheet.rows),
+    })),
+  ]);
+}
+
 async function exportRows(sessionId) {
   const sessionResult = await query(
     'SELECT id,title,session_date,activity_type,location FROM training_sessions WHERE id=$1 LIMIT 1',
@@ -247,7 +350,35 @@ export async function handleAttendanceExport(req,res,url,user) {
     return {__download:{filename:'ADSSU-ROTC-Formation-Attendance.xls',contentType:'application/vnd.ms-excel; charset=utf-8',content:String.fromCharCode(0xfeff)+html}};
   }
   if(path==='attendance-export-workbook.php'){
-    throw new ApiError('The XLSX workbook format is not yet available in the Node migration preview. Use the Word or Excel-compatible export.',501);
+    const headers=['No.','Student ID','Cadet Name','Platoon','Formation','Status','IN','OUT'];
+    const grouped=new Map();
+    for (const row of exported.rows) {
+      const platoon=String(row[3] || 'Unassigned');
+      if(!grouped.has(platoon)) grouped.set(platoon,[]);
+      grouped.get(platoon).push(row);
+    }
+    const sheets=[{name:'Class Record',rows:[headers,...exported.rows]}];
+    for(const [platoon,rows] of grouped.entries()) sheets.push({name:platoon,rows:[headers,...rows]});
+    const eventResult=await query(
+      "SELECT c.cadet_number AS student_id,c.first_name,c.last_name,e.event_type,"+
+      "TO_CHAR(e.occurred_at AT TIME ZONE 'Asia/Manila','HH12:MI AM') AS recorded_at,"+
+      "e.source,COALESCE(u.display_name,u.username,'System') AS officer_name,"+
+      "COALESCE(p.name,'Unassigned') AS platoon_name "+
+      "FROM attendance_events e JOIN cadets c ON c.id=e.cadet_id "+
+      "LEFT JOIN users u ON u.id=e.officer_id "+
+      "LEFT JOIN session_roster sr ON sr.session_id=e.session_id AND sr.cadet_id=e.cadet_id "+
+      "LEFT JOIN platoons p ON p.id=sr.platoon_id_at_session "+
+      "WHERE e.session_id=$1 ORDER BY e.occurred_at,e.id",
+      [sessionId],
+    );
+    const logHeaders=['Student ID','Cadet Name','Event','Recorded At','Source','Officer','Platoon'];
+    const logRows=eventResult.rows.map(row=>[
+      row.student_id,[row.first_name,row.last_name].filter(Boolean).join(' '),
+      row.event_type,row.recorded_at,row.source,row.officer_name,row.platoon_name,
+    ]);
+    sheets.push({name:'IN OUT Log',rows:[logHeaders,...logRows]});
+    const content=createXlsx(sheets);
+    return {__download:{filename:'ADSSU-ROTC-Formation-Attendance.xlsx',contentType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',content}};
   }
   if(path==='schedules-export.php'){
     const headers=['Training date','Activity','Type','Location'];
