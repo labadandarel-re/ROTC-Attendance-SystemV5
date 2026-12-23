@@ -4,18 +4,56 @@
 
 ## Verified Supabase staging state (2026-12-23)
 
-Project: `ROTC` (`mhfifeyqgczdkyljdskd`).
+Project: `ROTC` (`mhfifeyqgczdkyljdskd`), region `us-east-1`, PostgreSQL 17.
 
 - The isolated `rotc_v5_stage` schema contains 23 tables.
 - RLS is enabled on all 23 staging tables.
-- The `rotc_v5_app` database role has schema USAGE and table privileges for server-side access.
-- The application role is currently **NOLOGIN** and has no password. This is intentional until a verified private connection configuration is ready.
+- The `rotc_v5_app` role has schema USAGE and table privileges for server-side access. Its RLS policies are scoped to that role.
+- The application role is currently **NOLOGIN** and has no password. Do not use the default `postgres` account as the application identity.
+- The application role does not have `BYPASSRLS`.
 - `anon`, `authenticated`, and `service_role` have no schema USAGE on `rotc_v5_stage`.
 - The existing `public` schema and its 11 legacy tables were not modified by this staging preparation.
+- Staging has no migrated live cadet, user, photo, or attendance data.
 - The three staging migrations are recorded:
   - `20261223084556_create_rotc_v5_stage_schema_foundation`
   - `20261223084642_add_rotc_v5_stage_foreign_key_indexes`
   - `20261223084745_protect_rotc_v5_stage_event_history`
+
+## Supabase transaction pooler details
+
+Verified from the project's Connect dialog:
+
+- Connection mode: **Shared pooler — Transaction**
+- Host: `aws-2-us-east-1.pooler.supabase.com`
+- Port: `6543`
+- Database: `postgres`
+- Project reference: `mhfifeyqgczdkyljdskd`
+- Shared pooler username format is `<database-role>.<project-ref>`; for the dedicated application role use `rotc_v5_app.mhfifeyqgczdkyljdskd`.
+- The displayed `[YOUR-DATABASE-PASSWORD]` is a placeholder, not a usable credential.
+
+Supabase recommends transaction mode for serverless functions. Keep the Node connection pool small (one client per warm serverless instance) and do not use named/prepared statements with the shared transaction pooler. See [Supabase connection guidance](https://supabase.com/docs/guides/database/connecting-to-postgres).
+
+## Vercel preview configuration
+
+The following non-secret variables have been added to the **Preview** environment, scoped to Git branch `feature/node-supabase-backend`:
+
+- `PGSSL=require`
+- `PG_POOL_MAX=1`
+
+The following encrypted variables still need a valid connection password and private session secret before the preview can connect:
+
+- `DATABASE_URL`: `postgresql://rotc_v5_app.mhfifeyqgczdkyljdskd:<URL-SAFE-ROLE-PASSWORD>@aws-2-us-east-1.pooler.supabase.com:6543/postgres?sslmode=require`
+- `SESSION_SECRET`: a unique, randomly generated secret of at least 32 bytes.
+
+To enable the dedicated app role, set a new strong password in Supabase SQL Editor using a locally generated URL-safe value; never paste that value into GitHub, this document, chat, or a source file:
+
+```sql
+ALTER ROLE rotc_v5_app WITH LOGIN PASSWORD '<PASTE-NEW-URL-SAFE-PASSWORD-HERE>';
+ALTER ROLE rotc_v5_app IN DATABASE postgres
+  SET search_path = rotc_v5_stage, public;
+```
+
+Then add `DATABASE_URL` and `SESSION_SECRET` as **Encrypted** Vercel environment variables for **Preview only**, scoped to `feature/node-supabase-backend`. Do not add these staging credentials to Production. Do not use the default `postgres` login for the application.
 
 ## Application migration status
 
@@ -24,24 +62,13 @@ The current V5.3.3 frontend still calls PHP-compatible endpoints (for example `/
 Not yet implemented or verified:
 
 - PostgreSQL driver dependency and lockfile update.
-- Private runtime database connection and connection-pool configuration.
+- Live private runtime database connection from a Vercel preview function.
 - Node API router preserving the frontend's existing PHP-compatible paths and response contracts.
 - Login, logout, session persistence, CSRF validation and role enforcement.
 - Cadet, platoon, officer, schedule, attendance, correction, announcement, report, export and photo routes.
 - QR token migration/reissue plan and durable private photo storage.
 - Data migration rehearsal and reconciliation against a verified MariaDB backup.
 - End-to-end tests against a non-production Supabase dataset.
-
-## Required deployment configuration
-
-Set these only in Vercel server-side environment variables, never in frontend `VITE_*` variables:
-
-- `DATABASE_URL`: private PostgreSQL connection string for the dedicated application login role, using Supabase's transaction pooler for serverless.
-- `SESSION_SECRET`: random secret of at least 32 bytes.
-- `PGSSL=require`.
-- `PG_POOL_MAX`: low pool size appropriate for serverless.
-
-Do not paste credentials into GitHub, source code, issue comments, or chat. Before enabling the app role for login, set its password through a secure administrative path and verify the exact connection host/username from Supabase's Connect panel.
 
 ## Production safety
 
