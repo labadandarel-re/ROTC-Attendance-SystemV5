@@ -1,5 +1,11 @@
-import { closePool, query, withTransaction } from '../server/db.js';
+import { existsSync } from 'node:fs';
+import { closePool, withTransaction } from '../server/db.js';
 import { generateTemporaryPassword, hashPassword } from '../server/passwords.js';
+
+// Load only the explicitly pulled Preview environment file when DATABASE_URL is not already set.
+if (!process.env.DATABASE_URL && existsSync('.env.preview.local')) {
+  process.loadEnvFile('.env.preview.local');
+}
 
 const username = 'rotcadmin';
 const displayName = 'ROTC System Administrator';
