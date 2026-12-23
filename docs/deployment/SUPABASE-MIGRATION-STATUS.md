@@ -1,17 +1,50 @@
 # Supabase migration status for V5.3
 
-**Status: Not implemented. Do not switch production to Supabase.**
+**Status: staging schema prepared; Node API and production cutover are not complete.**
 
-The current V5.3 application continues to use PHP PDO with MySQL/MariaDB (`adssu_rotc_v3`). Supabase provides PostgreSQL. This repository does not contain a completed PostgreSQL schema port, converted PHP/Node API, Row Level Security policies, data migration scripts, or reconciliation tests.
+## Verified Supabase staging state (2026-12-23)
 
-A future migration must:
+Project: `ROTC` (`mhfifeyqgczdkyljdskd`).
 
-1. Take a verified MariaDB backup and build a separate staging PostgreSQL project.
-2. Port every table, key, index, constraint, trigger, and relevant query, including attendance event ordering and idempotency.
-3. Rewrite the API to use PostgreSQL safely, or use a reviewed Supabase Edge Function architecture.
-4. Design and test RLS for cadets, officers, Admin/S1, sessions, attendance, photos, and audit history.
-5. Migrate data without changing cadet primary identifiers, permanent QR associations, attendance history, or audit records.
-6. Compare row counts, foreign-key relationships, login behavior, exports, and attendance reports against the source backup.
-7. Run a parallel acceptance period before switching production traffic.
+- The isolated `rotc_v5_stage` schema contains 23 tables.
+- RLS is enabled on all 23 staging tables.
+- The `rotc_v5_app` database role has schema USAGE and table privileges for server-side access.
+- The application role is currently **NOLOGIN** and has no password. This is intentional until a verified private connection configuration is ready.
+- `anon`, `authenticated`, and `service_role` have no schema USAGE on `rotc_v5_stage`.
+- The existing `public` schema and its 11 legacy tables were not modified by this staging preparation.
+- The three staging migrations are recorded:
+  - `20261223084556_create_rotc_v5_stage_schema_foundation`
+  - `20261223084642_add_rotc_v5_stage_foreign_key_indexes`
+  - `20261223084745_protect_rotc_v5_stage_event_history`
 
-Do not upload the live SQL backup, personal data, password hashes, or QR signing key to a public repository. Secrets belong in private server-side environment variables.
+## Application migration status
+
+The current V5.3.3 frontend still calls PHP-compatible endpoints (for example `/api/auth.php`, `/api/cadets.php`, and `/api/attendance.php`). The Vercel catch-all currently proxies those requests to the PHP origin. The Node database helper and security helpers are only an initial foundation; they are not a complete backend.
+
+Not yet implemented or verified:
+
+- PostgreSQL driver dependency and lockfile update.
+- Private runtime database connection and connection-pool configuration.
+- Node API router preserving the frontend's existing PHP-compatible paths and response contracts.
+- Login, logout, session persistence, CSRF validation and role enforcement.
+- Cadet, platoon, officer, schedule, attendance, correction, announcement, report, export and photo routes.
+- QR token migration/reissue plan and durable private photo storage.
+- Data migration rehearsal and reconciliation against a verified MariaDB backup.
+- End-to-end tests against a non-production Supabase dataset.
+
+## Required deployment configuration
+
+Set these only in Vercel server-side environment variables, never in frontend `VITE_*` variables:
+
+- `DATABASE_URL`: private PostgreSQL connection string for the dedicated application login role, using Supabase's transaction pooler for serverless.
+- `SESSION_SECRET`: random secret of at least 32 bytes.
+- `PGSSL=require`.
+- `PG_POOL_MAX`: low pool size appropriate for serverless.
+
+Do not paste credentials into GitHub, source code, issue comments, or chat. Before enabling the app role for login, set its password through a secure administrative path and verify the exact connection host/username from Supabase's Connect panel.
+
+## Production safety
+
+Do not configure the PHP origin to point at Supabase. Do not change the production alias, remove deployment protection, import the MariaDB fresh-install SQL, copy real cadet records into staging, or disable legacy APIs until route parity and data reconciliation tests pass.
+
+Production must remain on the existing backend until the Node API is complete and tested. The staging schema is currently empty and isolated.
