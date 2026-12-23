@@ -78,7 +78,7 @@ async function platoonList(sessionId) {
 }
 
 export async function handleSchedules(req, res, url, user, body) {
-  requireRole(user, ['admin']);
+  requireRole(user, ['admin','attendance_officer']);
   const method = req.method || 'GET';
   const action = url.searchParams.get('action') || '';
   const id = url.searchParams.get('id') ? safeInteger(url.searchParams.get('id'), 'training session ID') : null;
