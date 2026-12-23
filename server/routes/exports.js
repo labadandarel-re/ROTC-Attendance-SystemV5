@@ -4,18 +4,18 @@ import { ApiError, safeInteger, statusLabel } from '../http.js';
 import { requireRole } from '../sessions.js';
 
 function cleanXmlText(value) {
-  return String(value ?? '').replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\uFFFE\\uFFFF]/g, '');
+  return String(value ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '');
 }
-function xmlEscape(value) {
+export function xmlEscape(value) {
   return cleanXmlText(value)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;')
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 }
-function spreadsheetSafe(value) {
+export function spreadsheetSafe(value) {
   const text = cleanXmlText(value);
-  return /^[\\u0000-\\u0020]*[=+@-]/.test(text) ? "'" + text : text;
+  return /^[\u0000-\u0020]*[=+@-]/.test(text) ? "'" + text : text;
 }
-function csvEscape(value) {
+export function csvEscape(value) {
   const text = spreadsheetSafe(value);
   return '"' + text.replace(/"/g, '""') + '"';
 }
@@ -128,7 +128,7 @@ function wordCell(value, heading = false) {
     '<w:r><w:rPr>' + bold + '<w:sz w:val="18"/></w:rPr><w:t xml:space="preserve">' +
     xmlEscape(value) + '</w:t></w:r></w:p></w:tc>';
 }
-function createDocx(title, subtitle, rows) {
+export function createDocx(title, subtitle, rows) {
   const headers = ['No.','Student ID','Cadet Name','Platoon','Formation','Status','IN','OUT'];
   const tableRows = [headers, ...rows].map((row, index) => {
     const cells = row.map(value => wordCell(value, index === 0)).join('');
