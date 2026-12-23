@@ -66,8 +66,8 @@ export default function Records({ notify, handleError }) {
     if (!f.schedule_id) { notify('error', 'Select a training session first.'); return; }
     setExporting(true);
     try {
-      await downloadApiFile(`attendance-export-xls.php?schedule_id=${encodeURIComponent(f.schedule_id)}`, 'ADSSU-ROTC-Formation-Attendance.xls');
-      notify('success', 'Excel formation workbook downloaded.');
+      await downloadApiFile(`attendance-export-workbook.php?schedule_id=${encodeURIComponent(f.schedule_id)}`, 'ADSSU-ROTC-Formation-Attendance.xlsx');
+      notify('success', 'Excel workbook with class record, platoon sheets, and IN/OUT log downloaded.');
     } catch (error) { handleError(error); } finally { setExporting(false); }
   }
 
