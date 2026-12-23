@@ -5,6 +5,7 @@ import { ensurePermanentQr, permanentQrToken, hashQrToken } from '../qr.js';
 import { auditEvent } from '../audit.js';
 import { ApiError, fail, safeInteger } from '../http.js';
 import { requireRole } from '../sessions.js';
+import { saveCadetPhoto } from '../photos.js';
 
 function text(value, max = 255) {
   const result = String(value ?? '').trim();
@@ -48,7 +49,7 @@ async function ensurePlatoon(tx, id) {
   if (!result.rows[0]) fail('Selected platoon does not exist or is inactive.');
 }
 
-async function writeCadet(tx, fields, actorId) {
+async function writeCadet(tx, fields, actorId, photoData = '') {
   await ensurePlatoon(tx, fields.platoon_id);
   const number = await tx.query(
     `INSERT INTO cadets (cadet_number,first_name,middle_name,last_name,suffix,course,year_level,
@@ -64,6 +65,7 @@ async function writeCadet(tx, fields, actorId) {
   const id = Number(number.rows[0].id);
   const token = permanentQrToken(id);
   await tx.query('UPDATE cadets SET qr_token_hash=$1 WHERE id=$2', [hashQrToken(token), id]);
+  if (photoData) await saveCadetPhoto(tx, id, photoData);
   const temporaryPassword = generateTemporaryPassword();
   const passwordHash = await hashPassword(temporaryPassword);
   const displayName = [fields.first_name, fields.middle_name, fields.last_name, fields.suffix].filter(Boolean).join(' ');
@@ -230,10 +232,9 @@ export async function handleCadets(req, res, url, user, body) {
   }
 
   if (method === 'POST' || method === 'PUT') {
-    if (body.photo_data) throw new ApiError('Photo upload is not enabled in the Node migration yet. Cadet text details were not changed.', 501);
     if (method === 'POST') {
       const fields = validateCadet(body, true);
-      const saved = await withTransaction(tx => writeCadet(tx, fields, user.user_id));
+      const saved = await withTransaction(tx => writeCadet(tx, fields, user.user_id, body.photo_data || ''));
       await auditEvent(req, user, 'cadet_created', 'cadet', saved.id, { student_id: fields.student_id });
       return {
         success: true, message: 'Cadet registered and linked login created.',
@@ -261,6 +262,7 @@ export async function handleCadets(req, res, url, user, body) {
           [id, previous.rows[0].platoon_id, fields.platoon_id, user.user_id],
         );
       }
+      if (body.photo_data) await saveCadetPhoto(tx, id, body.photo_data);
       await tx.query(
         `UPDATE users SET username=$1,display_name=$2,updated_at=NOW()
           WHERE cadet_id=$3 AND role='cadet'`,
