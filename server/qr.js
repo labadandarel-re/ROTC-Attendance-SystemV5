@@ -4,14 +4,18 @@ import { requireSessionSecret } from './security.js';
 import { ApiError } from './http.js';
 
 function qrKey() {
-  const configured = process.env.CADET_QR_SECRET_BASE64;
+  const configured = process.env.CADET_QR_SECRET_V2_BASE64;
   if (configured) {
     const key = Buffer.from(configured, 'base64');
     if (key.length >= 32) return key;
-    throw new Error('CADET_QR_SECRET_BASE64 must decode to at least 32 bytes.');
+    throw new Error('CADET_QR_SECRET_V2_BASE64 must decode to at least 32 bytes.');
   }
-  // Domain-separate QR signing from session/CSRF signing. Configure a dedicated
-  // key before moving real QR tokens into a new environment.
+  // Production must never fall back to the legacy V1 QR secret. Use a dedicated
+  // V2 key there; Preview/dev may derive a domain-separated key from its own
+  // environment-specific SESSION_SECRET until a dedicated V2 key is configured.
+  if (process.env.VERCEL_ENV === 'production') {
+    throw new Error('CADET_QR_SECRET_V2_BASE64 must be configured before V2 QR tokens can be issued in Production.');
+  }
   return createHmac('sha256', requireSessionSecret())
     .update('ADSSU-ROTC-QR-KEY-V2')
     .digest();
