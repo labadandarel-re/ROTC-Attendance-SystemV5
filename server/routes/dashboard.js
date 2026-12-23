@@ -5,7 +5,7 @@ import { requireRole } from '../sessions.js';
 export async function handleDashboard(req,res,url,user) {
   requireRole(user,['admin']);
   const requested=url.searchParams.get('schedule_id');
-  const todayResult=await query("SELECT (NOW() AT TIME ZONE 'Asia/Manila')::date AS today");
+  const todayResult=await query("SELECT TO_CHAR((NOW() AT TIME ZONE 'Asia/Manila')::date, 'YYYY-MM-DD') AS today");
   const today=String(todayResult.rows[0].today).slice(0,10);
   const countsResult=await query(
     `SELECT
