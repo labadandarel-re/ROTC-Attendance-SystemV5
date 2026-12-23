@@ -7,6 +7,10 @@ test('accepts a JSON object supplied by a parsed request adapter', async () => {
   assert.deepEqual(value, { cadet_id: 7 });
 });
 
+test('rejects pre-parsed array bodies', async () => {
+  await assert.rejects(() => readJsonBody({ body: [1, 2] }), ApiError);
+});
+
 test('parses a raw JSON buffer', async () => {
   const value = await readJsonBody({ body: Buffer.from('{"ok":true}') });
   assert.deepEqual(value, { ok: true });
