@@ -10,7 +10,7 @@ function xmlEscape(value) {
 }
 function csvEscape(value) {
   let text = String(value ?? '');
-  if (/^[=+@\\-\\t\\r]/.test(text)) text = "'" + text;
+  if (/^[-=+@ \t\r]/.test(text)) text = "'" + text;
   return '"' + text.replace(/"/g, '""') + '"';
 }
 function localTime(value) {
@@ -234,7 +234,7 @@ export async function handleAttendanceExport(req,res,url,user) {
     const body=exported.rows.map(row=>'<tr>'+row.map(value=>'<td>'+escape(value)+'</td>').join('')+'</tr>').join('');
     const html='<html><head><meta charset="utf-8"></head><body><h2>ADSSU ROTC Unit</h2><h3>Formation Attendance Sheet</h3><p>'+
       escape(subtitle)+'</p><table border="1"><thead>'+head+'</thead><tbody>'+body+'</tbody></table></body></html>';
-    return {__download:{filename:'ADSSU-ROTC-Formation-Attendance.xls',contentType:'application/vnd.ms-excel; charset=utf-8',content:'\\uFEFF'+html}};
+    return {__download:{filename:'ADSSU-ROTC-Formation-Attendance.xls',contentType:'application/vnd.ms-excel; charset=utf-8',content:String.fromCharCode(0xfeff)+html}};
   }
   if(path==='attendance-export-workbook.php'){
     throw new ApiError('The XLSX workbook format is not yet available in the Node migration preview. Use the Word or Excel-compatible export.',501);
@@ -242,8 +242,8 @@ export async function handleAttendanceExport(req,res,url,user) {
   if(path==='schedules-export.php'){
     const headers=['Training date','Activity','Type','Location'];
     const csv=[headers,...[[localDate(session.session_date),session.title,session.activity_type,session.location]]]
-      .map(row=>row.map(csvEscape).join(',')).join('\\r\\n');
-    return {__download:{filename:'ADSSU-ROTC-Training-Session.csv',contentType:'text/csv; charset=utf-8',content:'\\uFEFF'+csv}};
+      .map(row=>row.map(csvEscape).join(',')).join('\r\n');
+    return {__download:{filename:'ADSSU-ROTC-Formation-Attendance.xls',contentType:'application/vnd.ms-excel; charset=utf-8',content:String.fromCharCode(0xfeff)+html}};
   }
   throw new ApiError('Unsupported export request.',404);
 }
