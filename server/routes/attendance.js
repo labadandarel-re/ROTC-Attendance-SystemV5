@@ -162,6 +162,7 @@ async function recordEvent({ sessionId, cadet, direction, source, user, idempote
     return {
       duplicate: false,event_type: resolved,recorded_at: savedEvent.rows[0].occurred_at,
       status,attendance_id: attendanceId,idempotency_key: idempotencyKey,offline,
+      event_id: Number(savedEvent.rows[0].id),
       message: `${cadet.first_name} ${cadet.last_name} checked ${resolved} successfully.`,
     };
   });
@@ -195,8 +196,8 @@ export async function handleAttendance(req, res, url, user, body) {
   requireRole(user, ['admin','attendance_officer']);
 
   if (isOfficer && !(
-    (method === 'GET' && ['roster','offline_roster','events'].includes(action)) ||
-    (method === 'POST' && ['scan','lookup','offline_sync','event'].includes(action))
+    (method === 'GET' && ['roster','offline_roster'].includes(action)) ||
+    (method === 'POST' && ['scan','lookup','offline_sync'].includes(action))
   )) {
     throw new ApiError('Attendance Officers may only scan QR codes, look up scanned cadets, synchronize offline scans, and view session rosters.', 403);
   }
