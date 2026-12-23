@@ -41,9 +41,13 @@ export function databasePoolConfig(env = process.env) {
     if (!url.hostname.endsWith('.pooler.supabase.com') || url.port !== '6543') {
       throw new Error('Vercel must use the Supabase shared transaction pooler on port 6543.');
     }
+    const expectedRole = String(env.ROTC_DB_ROLE || 'rotc_v5_app');
+    if (!/^[a-z_][a-z0-9_]*$/.test(expectedRole)) {
+      throw new Error('ROTC_DB_ROLE must be a valid lowercase PostgreSQL role name.');
+    }
     const username = decodeURIComponent(url.username);
-    if (!username.startsWith('rotc_v5_app.')) {
-      throw new Error('Vercel DATABASE_URL must use the restricted rotc_v5_app database role.');
+    if (!username.startsWith(`${expectedRole}.`)) {
+      throw new Error(`Vercel DATABASE_URL must use the restricted ${expectedRole} database role.`);
     }
     if (sslMode === 'disable') {
       throw new Error('TLS cannot be disabled for the Vercel database connection.');
