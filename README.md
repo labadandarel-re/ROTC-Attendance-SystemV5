@@ -1,21 +1,26 @@
-# ADSSU ROTC Management System V5.3.3
+# ADSSU ROTC Management System V5.3.3 — Node.js / Supabase migration candidate
 
-V5.3.3 is the full shared React UX/UI redesign built on the V5.3.1 responsive workspace and V5.3 offline-attendance release. It unifies the Admin/S1, Attendance Officer, and Cadet interfaces, improves phone/tablet/desktop layouts, refines scanner and data-entry presentation, displays QR verification immediately after each scan, improves session-window guidance, and repairs protected cadet-photo compatibility and diagnostics while preserving the Army olive, khaki, and brass design. Existing PHP/MariaDB integration, permanent QR behavior, and offline attendance queue are retained.
+This repository contains the ADSSU ROTC V5 application and its staged migration from the legacy PHP/MariaDB backend to Node.js and Supabase PostgreSQL.
 
-See `README-UI-REDESIGN-V5.3.3.md` and `README-V5.3.3-SCANNER-PHOTO-FIXES.md` for the redesign and scan/photo fixes, `README-V5.3-FINAL.md` for the V5.3 architecture and installation guide, and `CHANGELOG.md` for release history.
+**Production status:** the live Production deployment remains on the legacy `main` branch and PHP/MariaDB backend. The Node.js + Supabase implementation is isolated on `feature/node-supabase-backend` and is available as a Vercel Preview only. It has not been approved for Production cutover.
 
+The migration branch preserves the React UI and PHP-style `/api/*.php` request paths while routing them to a Node.js serverless API. It includes a dedicated staging schema (`rotc_v5_stage`), role-scoped RLS policies, QR attendance, offline sync, and private cadet-photo storage.
+
+See `docs/deployment/SUPABASE-MIGRATION-STATUS.md` for the verified migration state and release blockers. See the V5.3 UI/scanner README files for legacy design and offline-workflow background.
 ## V5.3.0 Architecture and Deployment
 
 V5.3 adds a Progressive Web App shell and an offline attendance queue to the V5.2 audited PHP/MariaDB application. The existing permanent HMAC QR design is preserved. The package includes a GitHub Actions verification workflow and a Vercel frontend/API bridge for an independently hosted PHP service.
 
 ## Important deployment status
 
-- **Local XAMPP/PHP/MariaDB:** supported by the included installer, subject to the live test checklist below.
-- **GitHub:** source repository and CI workflow are included.
-- **Vercel:** React/PWA frontend plus serverless proxy is included. It requires a separate public HTTPS host for the existing PHP API and MariaDB. Vercel does not become the PHP/MariaDB host.
-- **Supabase:** not connected in this release. Supabase uses PostgreSQL, while the current API uses PHP PDO/MySQL SQL. A complete PHP/API and schema migration is not part of this package. Do not point the live system at a new database or import a guessed conversion.
+- **Legacy local installation:** the included XAMPP/PHP/MariaDB installer remains for the legacy application. It is not the Node API runtime.
+- **Production:** still runs the existing PHP/MariaDB service from `main`. Do not replace its environment variables, data, domain alias, QR key, or database as part of Preview testing.
+- **Migration Preview:** the branch `feature/node-supabase-backend` builds on Vercel and connects to the isolated Supabase staging schema when the Preview database secret is configured.
+- **Supabase staging:** 24 tables are prepared with RLS. Staging currently has no live cadet, user, attendance, or photo data.
+- **Not yet Production-ready:** Preview `DATABASE_URL` and the dedicated Preview QR V2 key are not configured, so an authenticated Node-to-PostgreSQL runtime test has not passed. End-to-end acceptance tests and the data migration rehearsal are also outstanding.
 
-This is a source release with deployment configuration. It is not already published to the user's GitHub, Vercel, or Supabase accounts. No account credentials were supplied, and no live external deployment was performed.
+A green CI run or a Vercel deployment marked READY confirms the build, not the database connection or live feature behavior.
+
 
 ## Requirements
 
@@ -57,47 +62,72 @@ Offline scans are provisional until the server accepts them. The device's local 
 3. Push the `main` branch. GitHub Actions runs Node 26 tests, PHP checks, and a Vite build.
 4. Review the workflow result before merging changes. CI does not test a live XAMPP database, camera hardware, or restore drill.
 
-## Vercel setup
+## Vercel and Supabase setup
 
-Vercel will host the React/PWA frontend and proxy only. You must first host the existing PHP application and MariaDB on a separate publicly reachable HTTPS-capable PHP host. A PHP service running only on your own PC at `localhost` cannot be reached by Vercel or external cadet phones.
+Vercel serves the React/PWA frontend and the Node.js API function in the migration branch. The API uses the Supabase PostgreSQL database; it does not proxy requests to the legacy PHP API.
 
-1. Import the private GitHub repository into Vercel.
-2. Use the repository root, build command `npm run build`, and output directory `dist` (already configured in `vercel.json`).
-3. Add these Vercel environment variables for the Production environment:
-   - `ROTC_PHP_APP_ORIGIN` = the HTTPS public root of the PHP application, e.g. `https://your-host.example/rotc` (no trailing slash).
-   - `VITE_ROTC_MEDIA_PROXY` = `true`.
-4. Redeploy after changing environment variables.
-5. Confirm `/api/auth.php?action=health` reaches the PHP backend and that login/session cookies work through the proxy. Then verify authenticated cadet photo access through `/api/cadet-photo.php?id=...`. Direct static access to the cadet-photo folder is denied; the API checks the signed-in role and cadet ownership.
-6. Restrict the PHP host so it is not publicly writable and use HTTPS. Keep DB credentials, QR keys, and PHP configuration only on the PHP host. Do not put secrets in `VITE_` variables.
+### Preview environment
 
-**Upload-size note:** Vercel Functions accept request bodies up to 4.5 MB by default. A 20 MiB option is currently public beta for eligible Pro/Enterprise Node.js projects using Fluid compute and 4 GB Performance memory, with `VERCEL_SUPPORT_LARGE_REQUEST_BODY=1`. See the [Vercel Functions limits](https://vercel.com/docs/functions/limitations). For larger cadet photos or bulk imports, use a direct authenticated upload to the PHP host or a separately reviewed direct-storage upload flow rather than assuming the proxy accepts an unlimited file size.
+Configure the following on the **Preview** environment scoped to Git branch `feature/node-supabase-backend`:
 
-Configure `ROTC_DB_HOST`, `ROTC_DB_NAME`, `ROTC_DB_USER`, and `ROTC_DB_PASS` in the PHP host environment. Use a dedicated database account with only the privileges needed by the application and the separately approved one-time schema migration. Do not place database credentials in Vercel frontend variables.
+- `DATABASE_URL`: encrypted Supabase shared Transaction Pooler URL using the restricted `rotc_v5_app` role and port `6543`.
+- `SESSION_SECRET`: sensitive random value of at least 32 bytes.
+- `PGSSL=require`.
+- `PG_POOL_MAX=1`.
+- `CADET_QR_SECRET_V2_BASE64`: dedicated Base64-encoded 32-byte-or-longer QR V2 key. It must be distinct from the original Production V1 QR key.
+- `VITE_ROTC_MEDIA_PROXY=true` (public build-time path setting only; never put secrets in a `VITE_` variable).
 
-The PHP app's session and CSRF mechanisms remain authoritative. The Vercel proxy forwards the session cookie and CSRF header. Do not remove those backend protections to make deployment easier.
+The connection URL format is:
 
-## Supabase migration status
+```text
+postgresql://rotc_v5_app.<project-ref>:<PASSWORD>@<shared-pooler-host>:6543/postgres?sslmode=require
+```
 
-No Supabase project URL, keys, schema conversion, data migration, or PostgreSQL API rewrite is included. The live app uses MySQL/MariaDB-specific SQL and stored procedures/queries in PHP. A safe migration requires a full PostgreSQL schema conversion, backend query rewrite, RLS policy design, import verification, and parallel comparison against a backup. Until that work is separately implemented and tested, keep MariaDB as the system of record. Never export the live database into an unreviewed migration or switch production credentials to Supabase.
+Use the Supabase dashboard's **Connect → Transaction pooler** details for the project-specific host. Do not use the `postgres` superuser account for the application role. Do not paste passwords or tokens into GitHub, source files, chat, or logs.
+
+The Node PostgreSQL pool explicitly sets `search_path=rotc_v5_stage,public`, so unqualified application SQL is confined to the staging schema. The `rotc_v5_app` role has RLS enabled and does not bypass RLS.
+
+### Production environment
+
+Do not configure or promote the Node API to Production yet. Production needs its own separately generated `DATABASE_URL`, `SESSION_SECRET`, and `CADET_QR_SECRET_V2_BASE64`, plus tested data migration and end-to-end acceptance. The legacy Production QR key `CADET_QR_SECRET_BASE64` is not reused by the V2 signer.
+
+Keep Vercel SSO/deployment protection enabled. Do not promote the Preview deployment, assign the Production domain, or remove access protection to work around a failed Preview health check.
+
+### Health and acceptance checks
+
+After the encrypted Preview `DATABASE_URL` has been configured and a fresh Preview deployment is READY, check:
+
+- `/api/health`
+- `/api/auth.php?action=health`
+
+Both should return a healthy database response and identify the staging schema as `rotc_v5_stage`. Then test authentication, CSRF, roles, cadet CRUD, QR IN/OUT, offline sync, photos, announcements, corrections, reports, and exports with synthetic staging records only.
+
+Local XAMPP instructions above apply to the legacy PHP backend, not to the new Node Preview API. The migration branch's API does not use `ROTC_PHP_APP_ORIGIN`.
+
 
 ## Security / data protection
 
-- Do not regenerate `C:\\xampp\\rotc-private\\cadet-qr.key`. If lost, restore the exact original key from backup.
-- Store SQL and file backups outside the public web root and restrict access.
-- Do not commit `.env`, SQL backups, cadet photos, real student records, password hashes, QR signing keys, or API secrets. Keep `ROTC_DB_*` environment values on the PHP host only, never in Vercel or a `VITE_` variable.
-- Offline access is cached only for Attendance Officer accounts that have completed their required password change. Logging out clears the cached offline identity but keeps the pending attendance queue.
-- A successful offline scan is labelled pending until the PHP server confirms it.
+- Do not commit `.env` files, SQL backups, cadet photos, real student records, password hashes, QR signing keys, or API secrets.
+- Keep `DATABASE_URL`, `SESSION_SECRET`, and `CADET_QR_SECRET_V2_BASE64` in encrypted/sensitive Vercel server-side environment variables only. Never expose them through `VITE_` variables or browser code.
+- The Node application uses the restricted `rotc_v5_app` database role; do not use Supabase's broad `postgres` superuser.
+- Cadet photos are stored in the private RLS-protected `cadet_photos` staging table, not a public bucket.
+- V2 QR signing uses a key separate from the original Production V1 QR key. Do not regenerate or expose the legacy key.
+- Offline scans remain provisional in browser storage until the server accepts the synchronized event. Keep officer devices secured and use the same Attendance Officer account to synchronize.
+- Take and verify a full backup before any live data migration. Never import the destructive fresh-install SQL into an existing database.
+
 
 ## Verification
 
-See `VERIFICATION-REPORT-V5.3.txt`. Automated source tests are not a substitute for the live checklist:
+The migration branch CI workflow runs Node 26 frontend/backend tests, Node API syntax checks, legacy PHP feature/schema checks, PHP syntax checks, and the Vite production build. These checks do not prove that Vercel can connect to Supabase or that live data has been migrated.
 
-- Verify login and forced password change with a test account.
-- Verify that the same cadet QR token is returned every time and after reprinting.
-- Prepare a training session on one HTTPS phone/tablet, then switch off connectivity and scan a test cadet IN and OUT.
-- Reconnect using the same Attendance Officer account and confirm records synchronize once, with no duplicate attendance events.
-- Test a revoked QR, inactive cadet, wrong session roster, expired session window, and duplicate UUID in a staging database.
-- Verify a conflict stays in the queue for review.
-- Test actual camera permission, photos, mobile navigation, import, reports, backups, and restore in a separate test database.
+For the current verified state, staging security posture, Preview status, and outstanding release gates, see `docs/deployment/SUPABASE-MIGRATION-STATUS.md`.
 
-Until these live checks pass, treat the build as a deployment candidate, not a production-verified service.
+Before Production cutover, require all of the following:
+
+- A successful Preview health check using the restricted staging app role.
+- End-to-end tests with synthetic users/cadets for all login, role, attendance, offline sync, photo, announcement, correction, report, and export flows.
+- A migration rehearsal from a verified MariaDB backup, with row counts and reconciliation checks.
+- A separately generated Production database URL, session secret, and QR V2 key.
+- An approved restore and rollback plan.
+
+The XLSX workbook export and secure database backup download/restore are not implemented in the Node migration candidate. Do not label the migration Production-ready until feature parity or an approved alternative is complete.
