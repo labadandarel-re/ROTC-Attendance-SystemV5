@@ -35,17 +35,17 @@ Supabase recommends transaction mode for serverless functions. Keep the Node con
 
 ## Vercel preview configuration
 
-The following non-secret variables have been added to the **Preview** environment, scoped to Git branch `feature/node-supabase-backend`:
+The following variables have been added to the Vercel **Preview** environment, scoped to Git branch `feature/node-supabase-backend`:
 
-- `PGSSL=require`
-- `PG_POOL_MAX=1`
+- `PGSSL=require` (plain setting)
+- `PG_POOL_MAX=1` (plain setting)
+- `SESSION_SECRET` (sensitive, encrypted at rest; a unique random secret of at least 32 bytes)
 
-The following encrypted variables still need a valid connection password and private session secret before the preview can connect:
+The following variable is still missing and is required for a database connection:
 
-- `DATABASE_URL`: `postgresql://rotc_v5_app.mhfifeyqgczdkyljdskd:<URL-SAFE-ROLE-PASSWORD>@aws-2-us-east-1.pooler.supabase.com:6543/postgres?sslmode=require`
-- `SESSION_SECRET`: a unique, randomly generated secret of at least 32 bytes.
+- `DATABASE_URL`: `postgresql://rotc_v5_app.mhfifeygczdkyljdskd:<URL-SAFE-ROLE-PASSWORD>@aws-2-us-east-1.pooler.supabase.com:6543/postgres?sslmode=require`
 
-To enable the dedicated app role, set a new strong password in Supabase SQL Editor using a locally generated URL-safe value; never paste that value into GitHub, this document, chat, or a source file:
+The role has LOGIN enabled, but the password configured in Supabase is not available to the deployment configuration. Set or rotate a strong password for the dedicated application role in Supabase SQL Editor, then add the matching encrypted `DATABASE_URL` in Vercel Preview. Never paste that value into GitHub, this document, chat, or a source file:
 
 ```sql
 ALTER ROLE rotc_v5_app WITH LOGIN PASSWORD '<PASTE-NEW-URL-SAFE-PASSWORD-HERE>';
