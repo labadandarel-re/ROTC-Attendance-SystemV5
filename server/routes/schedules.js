@@ -23,8 +23,12 @@ function fields(body) {
   const close = timeValue(body.attendance_close_time || body.end_time, 'attendance closing time');
   const grace = Number(body.grace_minutes ?? 15);
   const location = String(body.location || '').trim();
-  const platoonIds = [...new Set((Array.isArray(body.platoon_ids) ? body.platoon_ids : [])
-    .map(value => Number(value)).filter(Number.isSafeInteger).filter(value => value > 0))];
+  const rawPlatoonIds = Array.isArray(body.platoon_ids) ? body.platoon_ids : [];
+  const normalizedPlatoonIds = rawPlatoonIds.map(value => Number(value));
+  if (normalizedPlatoonIds.some(value => !Number.isSafeInteger(value) || value <= 0)) {
+    fail('The eligible platoon selection contains an invalid ID. No roster scope was changed.');
+  }
+  const platoonIds = [...new Set(normalizedPlatoonIds)];
   if (!title || title.length > 160) fail('Enter an activity name up to 160 characters.');
   if (!type || type.length > 80) fail('Enter a valid activity type.');
   if (end <= start) fail('The end time must be later than the start time.');
@@ -99,6 +103,8 @@ export async function handleSchedules(req, res, url, user, body) {
               s.grace_minutes,s.location,s.status AS session_status,s.roster_scope,
               COALESCE(ARRAY_AGG(DISTINCT sp.platoon_id) FILTER (WHERE sp.platoon_id IS NOT NULL),'{}') AS platoon_ids,
               COALESCE(STRING_AGG(DISTINCT p.name,', ' ORDER BY p.name),'') AS platoon_names,
+              CASE WHEN COUNT(DISTINCT sp.platoon_id)=0 THEN 'All active cadets'
+                   ELSE COALESCE(STRING_AGG(DISTINCT p.name,', ' ORDER BY p.name),'') END AS platoon_label,
               COUNT(DISTINCT a.id)::int AS recorded,COUNT(DISTINCT sr.cadet_id) FILTER (WHERE sr.eligibility='eligible')::int AS roster_count,
               TRUE AS roster_is_complete
          FROM training_sessions s
