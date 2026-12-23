@@ -32,7 +32,7 @@ export default function QRCode({ value, size = 200, label, displayLabel }) {
         <rect width={total} height={total} fill="#fff" />
         <path d={path.join('')} fill="#000" />
       </svg>
-      <code>{displayLabel || `ADSSU-ROTC · ${label || "Cadet"}`}</code>
+      <code>{displayLabel || `ADSSU-ROTC- ${label || "Cadet"}`}</code>
       <button type="button" className="btn btn-secondary" onClick={download}>Download QR as PNG</button>
     </div>
   );

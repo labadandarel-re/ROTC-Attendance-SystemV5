@@ -118,7 +118,7 @@ async function confirmPhotoLoads(url) {
 function makePrintDocument(cadet) {
   const { photoUrl, logoUrl } = getUrls(cadet);
   const fullName = `${cadet.first_name || ''} ${cadet.last_name || ''}`.trim();
-  const qrLabel = `ADSSU-ROTC · ${fullName}`;
+  const qrLabel = `ADSSU-ROTC- ${fullName}`;
   const studentId = escapeHtml(cadet.student_id || '');
   if (!cadet.qr_code) throw new Error('A permanent cadet QR code is not available.');
   const qrValue = escapeHtml(cadet.qr_code);
@@ -491,7 +491,7 @@ export default function IDCardModal({ cadet, onClose, onCadetUpdated, adminMode 
               <div className="id-preview-head"><img src={logoUrl} alt="" /><div><strong>ROTC CADET ID</strong><span>AGUSAN DEL SUR STATE UNIVERSITY</span></div></div>
               <div className="id-preview-photo">{photoUrl ? <img src={photoUrl} alt={`${fullName} square-cropped ID photo`} /> : <span><Icon name="camera" size={20} />PHOTO NOT SAVED</span>}</div>
               <div className="id-preview-name"><small className="id-preview-overline">CADET NAME</small><strong>{fullName}</strong><span>STUDENT ID · {currentCadet.student_id}</span><small>{currentCadet.course} · Year {currentCadet.year_level}</small></div>
-              <div className="id-preview-qr">{currentCadet.qr_code ? <QRPreview value={currentCadet.qr_code} label={`ADSSU-ROTC · ${fullName}`} /> : <span className="id-preview-qr-pending">Loading permanent QR…</span>}</div>
+              <div className="id-preview-qr">{currentCadet.qr_code ? <QRPreview value={currentCadet.qr_code} label={`ADSSU-ROTC- ${fullName}`} /> : <span className="id-preview-qr-pending">Loading permanent QR…</span>}</div>
               <small className="id-preview-footer">ADSSU ROTC UNIT</small>
             </div>
             <span className="id-preview-label">FRONT</span>

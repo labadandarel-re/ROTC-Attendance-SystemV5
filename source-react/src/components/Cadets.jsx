@@ -324,7 +324,7 @@ export default function Cadets({ notify, handleError }) {
           <div className="panel modal" role="dialog" aria-modal="true" aria-label={`QR code for ${qrCadet.first_name} ${qrCadet.last_name}`} onClick={(event) => event.stopPropagation()}>
             <h2 className="title-2">{qrCadet.first_name} {qrCadet.last_name}</h2>
             <p className="muted"><span className="mono">{qrCadet.student_id}</span>, {qrCadet.platoon_name || 'no platoon'}</p>
-            <p className="field-help">This unique QR code is permanently assigned to this cadet. Opening or reprinting it does not change the code.</p><QRCode value={qrCadet.qr_code} label={qrCadet.student_id} displayLabel={`ADSSU-ROTC · ${qrCadet.first_name} ${qrCadet.last_name}`} />
+            <p className="field-help">This unique QR code is permanently assigned to this cadet. Opening or reprinting it does not change the code.</p><QRCode value={qrCadet.qr_code} label={qrCadet.student_id} displayLabel={`ADSSU-ROTC- ${qrCadet.first_name} ${qrCadet.last_name}`} />
             <button type="button" className="btn btn-primary btn-block" autoFocus onClick={() => setQrCadet(null)}>Close</button>
           </div>
         </div>

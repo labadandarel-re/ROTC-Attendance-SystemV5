@@ -210,7 +210,7 @@ export default function CadetPortal({ view, notify, handleError, goto }) {
           <TacticalCard as="section" className="panel tac-qr-pass">
             <div className="panel-head"><div><h2 className="title-3">Permanent QR pass</h2><p className="caption-5">Show this permanent credential to authorized personnel at training.</p></div><span className="tac-badge tac-badge-ok">Permanent</span></div>
             <div className="panel-body">
-              {cadet.qr_code ? <QRCode value={cadet.qr_code} label={cadet.student_id} displayLabel={`ADSSU-ROTC · ${cadet.first_name} ${cadet.last_name}`} size={240} /> : <p className="muted">Your permanent QR code is unavailable. Please contact Admin / S1. No replacement token was generated.</p>}
+              {cadet.qr_code ? <QRCode value={cadet.qr_code} label={cadet.student_id} displayLabel={`ADSSU-ROTC- ${cadet.first_name} ${cadet.last_name}`} size={240} /> : <p className="muted">Your permanent QR code is unavailable. Please contact Admin / S1. No replacement token was generated.</p>}
               <p className="field-help">This QR code is unique to your cadet record and permanent. Signing in, opening this page, or reprinting your ID card will not change it.</p>
             </div>
           </TacticalCard>
