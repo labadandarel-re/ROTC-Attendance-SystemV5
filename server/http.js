@@ -17,7 +17,10 @@ export function sendJson(res, status, payload) {
 }
 
 export async function readJsonBody(req, maxBytes = 1024 * 1024) {
-  if (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) return req.body;
+  if (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) {
+    if (Array.isArray(req.body)) throw new ApiError('Request body must be a JSON object.', 400);
+    return req.body;
+  }
   if (Buffer.isBuffer(req.body)) {
     if (req.body.length > maxBytes) throw new ApiError('Request body is too large.', 413);
     try {
