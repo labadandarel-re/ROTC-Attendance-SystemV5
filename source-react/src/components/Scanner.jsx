@@ -651,7 +651,7 @@ export default function Scanner({ notify, handleError, goto, canManageCadets = f
                 <tr><th>Cadet</th><th>Status</th><th>Last IN or OUT</th><th className="num">Events</th>{!attendanceOfficer && <><th>Log by hand</th><th>Set status</th></>}</tr>
               </thead>
               <tbody>
-                {roster.length === 0 && <tr><td colSpan={attendanceOfficer ? 4 : 6}><Empty title="No cadets expected for this activity">Pick another activity, or assign cadets to this platoon.</Empty></td></tr>}
+                {roster.length === 0 && <tr><td colSpan={attendanceOfficer ? 4 : 6}><Empty title="No cadets expected for this activity">{Number(current?.roster_count || 0) === 0 ? 'The selected session currently has zero eligible cadets in its saved roster. Admin / S1 should check the session platoon selection and the cadets’ active platoon assignments, then reopen or update the session roster.' : 'The session reports eligible cadets, but none were returned to this attendance station. Refresh the page and ask Admin / S1 to check the saved roster and assigned platoon.'}</Empty></td></tr>}
                 {roster.map((r) => (
                   <tr key={r.cadet_id}>
                     <td data-label="Cadet" data-card-wide><span className="primary">{r.last_name}, {r.first_name}</span><span className="secondary"><span className="mono">{r.student_id}</span>{r.platoon_name ? `, ${r.formation_name || 'General'} / ${r.platoon_name}` : ''}</span></td>
