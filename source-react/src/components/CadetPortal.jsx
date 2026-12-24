@@ -176,7 +176,7 @@ export default function CadetPortal({ view, notify, handleError, goto }) {
               </div>
               {!hasOut && earlyStatus !== 'approved' && <div className="page-actions">
                 <button type="button" className="btn btn-secondary btn-sm" onClick={() => goto?.('early-departure')}>
-                  <Icon name="file-text" size={16}/>{earlyStatus === 'pending' ? 'View explanation status' : 'Explain missing Time Out'}
+                  <Icon name="clipboard" size={16}/>{earlyStatus === 'pending' ? 'View explanation status' : 'Explain missing Time Out'}
                 </button>
               </div>}
               <p className="field-help">An approved early-departure explanation preserves the original Time In and does not create a Time Out.</p>
