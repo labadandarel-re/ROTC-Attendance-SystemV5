@@ -190,6 +190,8 @@ export default function Scanner({ notify, handleError, goto, canManageCadets = f
               : error.message,
           });
           if(error.status===403||error.status===409)setResult({type:'error',code:'offline_sync_conflict',message:'Offline Sync Conflict. The server rejected this queued scan or the current account is not authorized. It remains in its original account queue for review.'});
+          else if(sessionExpired)setResult({type:'error',code:'auth_error',message:'Server/Auth Error. Your sign-in token expired before synchronization. Sign in using the original officer account; the queue was retained.'});
+          else if(retryable)setResult({type:'error',code:'server_error',message:'Server/Auth Error. The server did not confirm this queued scan. It remains pending in the original officer account.'});
           if (sessionExpired) { handleError(error); break; }
           if (retryable || wrongOfficer) break;
         }
@@ -256,7 +258,10 @@ export default function Scanner({ notify, handleError, goto, canManageCadets = f
     const recordOffline = async () => {
       if (!attendanceOfficer || !offlineOfficerId) throw new Error('Offline scanning is available only to a signed-in Attendance Officer account.');
       const cadet = await findOfflineCadet(sid,value,offlineOfficerId);
-      if (!cadet) throw new Error('This QR is not in the cached authorized session roster. Connect to the internet and prepare the session before scanning offline.');
+      if (!cadet) {
+        setResult({type:'error',code:'wrong_platoon',message:'Wrong Platoon or QR not in this officer’s prepared offline roster. Reconnect to verify the QR; no other cadet identity is shown.'});
+        return;
+      }
       const recordedAt = new Date().toISOString();
       const queued = await enqueueOfflineScan({sessionId:sid,cadet,direction:selectedMode,recordedAt,officerId:offlineOfficerId,userId:offlineOfficerId});
       setPhotoLoadFailed(false);
