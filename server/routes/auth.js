@@ -169,6 +169,7 @@ export async function handleAuth(req, res, url, session, body) {
   if (method === 'POST' && action === 'logout') {
     if (session) requireCsrf(req, session);
     await destroySession(req, res, session);
+    activeCountCache = { value:null, expiresAt:0, lastQueryAt:0 };
     return { success: true, message: 'You have signed out.' };
   }
 
