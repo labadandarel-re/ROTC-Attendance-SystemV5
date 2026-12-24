@@ -69,52 +69,45 @@ AS $function$
 DECLARE
   v_student_id varchar(64);
   v_cadet_name varchar(240);
-  v_cadet_id bigint;
-  v_content_type varchar(40);
-  v_image_data bytea;
-  v_byte_size integer;
-  v_saved_at timestamptz;
 BEGIN
-  IF TG_OP = 'DELETE' THEN
-    v_cadet_id := OLD.cadet_id;
-    v_content_type := OLD.content_type;
-    v_image_data := OLD.image_data;
-    v_byte_size := OLD.byte_size;
-    v_saved_at := COALESCE(OLD.updated_at, now());
-  ELSE
-    v_cadet_id := NEW.cadet_id;
-    v_content_type := NEW.content_type;
-    v_image_data := NEW.image_data;
-    v_byte_size := NEW.byte_size;
-    v_saved_at := COALESCE(NEW.updated_at, now());
-    IF TG_OP = 'UPDATE' AND OLD.image_data IS NOT DISTINCT FROM NEW.image_data THEN
-      RETURN NEW;
-    END IF;
+  -- Archive OLD first on updates and deletes, so the replaced image is never lost.
+  IF TG_OP IN ('UPDATE','DELETE') THEN
+    SELECT COALESCE(c.cadet_number,'CADET-'||OLD.cadet_id::text),
+           COALESCE(NULLIF(BTRIM(CONCAT_WS(' ',c.first_name,c.middle_name,c.last_name)),''),'Unknown cadet')
+      INTO v_student_id,v_cadet_name
+      FROM rotc_v5_stage.cadets c WHERE c.id=OLD.cadet_id;
+    INSERT INTO rotc_v5_stage.cadet_photo_history(cadet_id,student_id,cadet_name,content_type,image_data,byte_size,saved_at)
+    SELECT OLD.cadet_id,COALESCE(v_student_id,'CADET-'||OLD.cadet_id::text),COALESCE(v_cadet_name,'Unknown cadet'),
+           OLD.content_type,OLD.image_data,OLD.byte_size,COALESCE(OLD.updated_at,NOW())
+     WHERE OLD.image_data IS NOT NULL AND NOT EXISTS(
+       SELECT 1 FROM rotc_v5_stage.cadet_photo_history h WHERE h.cadet_id=OLD.cadet_id AND h.image_data=OLD.image_data
+     );
   END IF;
 
-  SELECT COALESCE(c.cadet_number, 'CADET-' || v_cadet_id::text),
-         COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', c.first_name, c.middle_name, c.last_name)), ''), 'Unknown cadet')
-    INTO v_student_id, v_cadet_name
-    FROM rotc_v5_stage.cadets c
-   WHERE c.id = v_cadet_id;
-
-  v_student_id := COALESCE(v_student_id, 'CADET-' || v_cadet_id::text);
-  v_cadet_name := COALESCE(v_cadet_name, 'Unknown cadet');
-
-  INSERT INTO rotc_v5_stage.cadet_photo_history
-    (cadet_id, student_id, cadet_name, content_type, image_data, byte_size, saved_at)
-  SELECT v_cadet_id, v_student_id, v_cadet_name, v_content_type, v_image_data, v_byte_size, v_saved_at
-   WHERE NOT EXISTS (
-     SELECT 1 FROM rotc_v5_stage.cadet_photo_history h
-      WHERE h.cadet_id = v_cadet_id AND h.image_data = v_image_data
-   );
-
-  IF TG_OP = 'DELETE' THEN
-    RETURN OLD;
+  -- Also retain the new current image after inserts and updates, so the latest version is visible.
+  IF TG_OP <> 'DELETE' THEN
+    SELECT COALESCE(c.cadet_number,'CADET-'||NEW.cadet_id::text),
+           COALESCE(NULLIF(BTRIM(CONCAT_WS(' ',c.first_name,c.middle_name,c.last_name)),''),'Unknown cadet')
+      INTO v_student_id,v_cadet_name
+      FROM rotc_v5_stage.cadets c WHERE c.id=NEW.cadet_id;
+    INSERT INTO rotc_v5_stage.cadet_photo_history(cadet_id,student_id,cadet_name,content_type,image_data,byte_size,saved_at)
+    SELECT NEW.cadet_id,COALESCE(v_student_id,'CADET-'||NEW.cadet_id::text),COALESCE(v_cadet_name,'Unknown cadet'),
+           NEW.content_type,NEW.image_data,NEW.byte_size,COALESCE(NEW.updated_at,NOW())
+     WHERE NEW.image_data IS NOT NULL AND NOT EXISTS(
+       SELECT 1 FROM rotc_v5_stage.cadet_photo_history h WHERE h.cadet_id=NEW.cadet_id AND h.image_data=NEW.image_data
+     );
+    RETURN NEW;
   END IF;
-  RETURN NEW;
+
+  RETURN OLD;
 END;
 $function$;
+
+REVOKE ALL ON FUNCTION rotc_v5_stage.archive_cadet_photo_version() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS cadet_photo_version_trigger ON rotc_v5_stage.cadet_photos;
+CREATE TRIGGER cadet_photo_version_trigger
+AFTER INSERT OR UPDATE OR DELETE ON rotc_v5_stage.cadet_photos
+FOR EACH ROW EXECUTE FUNCTION rotc_v5_stage.archive_cadet_photo_version();
 
 REVOKE ALL ON FUNCTION rotc_v5_stage.archive_cadet_photo_version() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS cadet_photo_version_trigger ON cadet_photos;
