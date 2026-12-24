@@ -190,3 +190,14 @@
   .cadet-photo-restore-confirm { align-items: stretch; }
   .cadet-photo-restore-confirm .btn { flex: 1 1 100%; width: 100%; }
 }
+
+.cadet-photo-history-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+@media (max-width: 640px) {
+  .cadet-photo-history-head-actions { width: 100%; }
+  .cadet-photo-history-head-actions .btn { flex: 1 1 100%; width: 100%; }
+}
