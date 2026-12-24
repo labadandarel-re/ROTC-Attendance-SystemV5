@@ -8,6 +8,7 @@ import { handlePlatoons } from './routes/platoons.js';
 import { handleSchedules } from './routes/schedules.js';
 import { handleAttendance } from './routes/attendance.js';
 import { handleCorrections } from './routes/corrections.js';
+import { handleEarlyDepartures } from './routes/early-departures.js';
 import { handleAnnouncements } from './routes/announcements.js';
 import { handleOfficers } from './routes/officers.js';
 import { handleDashboard } from './routes/dashboard.js';
@@ -25,6 +26,7 @@ const routes = {
   'schedules.php': handleSchedules,
   'attendance.php': handleAttendance,
   'correction-requests.php': handleCorrections,
+  'early-departure-requests.php': handleEarlyDepartures,
   'announcements.php': handleAnnouncements,
   'officers.php': handleOfficers,
   'dashboard.php': handleDashboard,
