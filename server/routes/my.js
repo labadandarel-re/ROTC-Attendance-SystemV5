@@ -47,6 +47,19 @@ export async function handleMy(req,res,url,user,body) {
   if(!cadet) throw new ApiError('Cadet record not found or is inactive.',404);
   cadet.qr_code=qrCode;
 
+  const earlyDepartureStorage = await query(
+    "SELECT to_regclass('attendance_early_departure_requests') AS table_name",
+  );
+  const earlyDepartureEnabled = Boolean(earlyDepartureStorage.rows[0]?.table_name);
+  const earlyDepartureStatusSelect = earlyDepartureEnabled
+    ? 'early_departure.status AS early_departure_status,'
+    : 'NULL::text AS early_departure_status,';
+  const earlyDepartureJoin = earlyDepartureEnabled ? `
+       LEFT JOIN LATERAL (
+         SELECT r.status FROM attendance_early_departure_requests r
+          WHERE r.attendance_id=a.id ORDER BY r.created_at DESC,r.id DESC LIMIT 1
+       ) early_departure ON TRUE` : '';
+
   const schedules=(await query(
     `SELECT s.id AS schedule_id,s.title AS activity_name,s.activity_type,s.session_date AS training_date,
             TO_CHAR(s.starts_at AT TIME ZONE 'Asia/Manila','HH24:MI:SS') AS start_time,
@@ -55,7 +68,7 @@ export async function handleMy(req,res,url,user,body) {
             s.attendance_opens_at AS attendance_open_time,s.attendance_closes_at AS attendance_close_time,
             s.grace_minutes,p.name AS platoon_name_at_session,a.status,
             COALESCE(a.first_in_at,a.last_out_at) AS time_recorded,a.first_in_at,a.last_out_at,
-            early_departure.status AS early_departure_status,
+            ${earlyDepartureStatusSelect}
             (SELECT MAX(e.occurred_at) FROM attendance_events e WHERE e.session_id=s.id AND e.cadet_id=$1 AND e.event_type='IN' AND e.outcome='accepted') AS last_in_at,
             (SELECT MAX(e.occurred_at) FROM attendance_events e WHERE e.session_id=s.id AND e.cadet_id=$1 AND e.event_type='OUT') AS last_out_event_at,
             (SELECT COUNT(*)::int FROM attendance_events e WHERE e.session_id=s.id AND e.cadet_id=$1) AS event_count
@@ -63,10 +76,7 @@ export async function handleMy(req,res,url,user,body) {
        JOIN session_roster sr ON sr.session_id=s.id AND sr.cadet_id=$1 AND sr.eligibility='eligible'
        LEFT JOIN platoons p ON p.id=sr.platoon_id_at_session
        LEFT JOIN attendance a ON a.session_id=s.id AND a.cadet_id=$1
-       LEFT JOIN LATERAL (
-         SELECT r.status FROM attendance_early_departure_requests r
-          WHERE r.attendance_id=a.id ORDER BY r.created_at DESC,r.id DESC LIMIT 1
-       ) early_departure ON TRUE
+       ${earlyDepartureJoin}
       WHERE s.status<>'cancelled'
       ORDER BY s.session_date DESC,s.starts_at DESC`,
     [cadetId],
