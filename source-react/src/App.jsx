@@ -318,7 +318,7 @@ export default function App() {
                   aria-current={view === item.id ? 'page' : undefined}
                   onClick={() => go(item.id)}
                 >
-                  <Icon name={item.icon} size={18} weight={view === item.id ? 'fill' : 'regular'} />
+                  <Icon name={item.icon} size={18} />
                   <span>{item.label}</span>
                 </button>
               ))}
