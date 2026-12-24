@@ -16,7 +16,7 @@ import { handleMy, handleMyQr } from './routes/my.js';
 import { handleSystem } from './routes/system.js';
 import { handlePhotos } from './photos.js';
 import { handleAttendanceExport } from './routes/exports.js';
-import { requireOfficerPlatoon } from './officer-scope.js';
+import { authorizeOfficerEndpoint } from './officer-scope.js';
 
 const routes = {
   'auth.php': handleAuth,
@@ -111,22 +111,8 @@ export async function handler(req, res) {
 
     const body = ['GET','HEAD','OPTIONS'].includes(method) ? {} : await readJsonBody(req, 4 * 1024 * 1024);
     const user = session?.user || null;
-    if (user?.role === 'attendance_officer') {
-      const accountAction = path === 'auth.php' && ['me','logout','change-password','activity'].includes(action);
-      if (!accountAction) {
-        requireOfficerPlatoon(user);
-        const allowedOfficerRequest =
-          (method === 'GET' && path === 'schedules.php') ||
-          (path === 'attendance.php' && (
-            (method === 'GET' && ['roster','offline_roster'].includes(action)) ||
-            (method === 'POST' && ['scan','lookup','event','offline_sync'].includes(action))
-          )) ||
-          (method === 'GET' && path === 'cadet-photo.php' && action === '');
-        if (!allowedOfficerRequest) {
-          throw new ApiError('Attendance Officers may only access their assigned platoon attendance station, account security, and authorized cadet photos.',403);
-        }
-      }
-    }
+    if (user?.role === 'attendance_officer') authorizeOfficerEndpoint(user,{method,path,action});
+
     const result = path === 'auth.php'
       ? await handleAuth(req, res, url, session, body)
       : path === 'my-qr.php'
