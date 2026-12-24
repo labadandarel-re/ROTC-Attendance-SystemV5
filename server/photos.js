@@ -186,13 +186,14 @@ export async function handlePhotos(req,res,url,user,body) {
       requireRole(user,['admin']);
       const cadetId=safeInteger(url.searchParams.get('id'),'cadet ID');
       const result=await query(
-        'SELECT h.id AS version_id,h.cadet_id,h.student_id,h.cadet_name,h.saved_at,h.content_type,h.byte_size,COALESCE(p.image_data=h.image_data,FALSE) AS is_current FROM cadet_photo_history h LEFT JOIN cadet_photos p ON p.cadet_id=h.cadet_id WHERE h.cadet_id=$1 ORDER BY h.saved_at DESC,h.id DESC',
+        'SELECT h.id AS version_id,h.cadet_id,h.student_id,h.cadet_name,h.saved_at,h.content_type,h.byte_size,COALESCE(p.image_data=h.image_data,FALSE) AS is_current FROM cadet_photo_history h LEFT JOIN cadet_photos p ON p.cadet_id=h.cadet_id WHERE h.cadet_id=$1 ORDER BY h.saved_at DESC,h.id DESC LIMIT 101',
         [cadetId],
       );
       return {
         success:true,
         cadet_id:cadetId,
-        photos:result.rows.map(row=>({...row,version_id:Number(row.version_id),cadet_id:Number(row.cadet_id),byte_size:Number(row.byte_size)})),
+        truncated:result.rows.length>100,
+        photos:result.rows.slice(0,100).map(row=>({...row,version_id:Number(row.version_id),cadet_id:Number(row.cadet_id),byte_size:Number(row.byte_size)})),
       };
     }
 
