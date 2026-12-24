@@ -126,7 +126,11 @@ async function recordEvent({ sessionId, cadet, direction, source, user, idempote
       [sessionId,cadet.cadet_id],
     );
     let attendanceId = att.rows[0] ? Number(att.rows[0].id) : null;
-    if (attendanceId) {
+    const earlyDepartureStorage = await tx.query(
+      "SELECT to_regclass('attendance_early_departure_requests') AS table_name",
+    );
+    const earlyDepartureEnabled = Boolean(earlyDepartureStorage.rows[0]?.table_name);
+    if (attendanceId && earlyDepartureEnabled) {
       const earlyDeparture = await tx.query(
         "SELECT id FROM attendance_early_departure_requests WHERE attendance_id=$1 AND status='approved' LIMIT 1",
         [attendanceId],
@@ -178,7 +182,7 @@ async function recordEvent({ sessionId, cadet, direction, source, user, idempote
       [sessionId,cadet.cadet_id,attendanceId,resolved,offline?'offline':source,user.user_id,user.station_id,idempotencyKey,recordedAt.toISOString()],
     );
     let supersededEarlyDepartureIds = [];
-    if (resolved === 'OUT' && attendanceId) {
+    if (resolved === 'OUT' && attendanceId && earlyDepartureEnabled) {
       const superseded = await tx.query(
         `UPDATE attendance_early_departure_requests
             SET status='superseded',
