@@ -62,7 +62,7 @@ export default function Announcements({ notify, handleError }) {
     try {
       const payload = {
         ...form,
-        publish_at: form.publish_at || '', expires_at: form.expires_at || '',
+        publish_at: form.status === 'Published' ? '' : (form.publish_at || ''), expires_at: form.expires_at || '',
         platoon_ids: form.audience_type === 'platoons' ? form.platoon_ids : [],
         cadet_ids: form.audience_type === 'cadets' ? form.cadet_ids : [],
       };
@@ -131,16 +131,16 @@ export default function Announcements({ notify, handleError }) {
           <div className="field"><label htmlFor="ann-message">Message</label><textarea id="ann-message" rows="5" maxLength={10000} value={form.message} onChange={(e) => setField('message', e.target.value)} required placeholder="State what cadets need to know, what to bring, where to report, and when..." /></div>
           <div className="field-row">
             <div className="field"><label htmlFor="ann-priority">Priority</label><select id="ann-priority" value={form.priority} onChange={(e) => setField('priority', e.target.value)}><option>Normal</option><option>Important</option><option>Urgent</option></select></div>
-            <div className="field"><label htmlFor="ann-status">Publication status</label><select id="ann-status" value={form.status} onChange={(e) => setField('status', e.target.value)}><option>Draft</option><option>Scheduled</option><option>Published</option></select></div>
+            <div className="field"><label htmlFor="ann-status">Publication status</label><select id="ann-status" value={form.status} onChange={(e) => setForm((current) => ({ ...current, status: e.target.value, ...(e.target.value === 'Published' ? { publish_at: '' } : {}) }))}><option>Draft</option><option>Scheduled</option><option>Published</option></select></div>
           </div>
           <div className="field"><label htmlFor="ann-audience">Recipients</label><select id="ann-audience" value={form.audience_type} onChange={(e) => setField('audience_type', e.target.value)}><option value="all">All active cadets</option><option value="platoons">Selected platoons</option><option value="cadets">Selected cadets</option></select></div>
           {form.audience_type === 'platoons' && <fieldset className="selection-field"><legend>Select one or more platoons</legend>{platoons.length === 0 ? <p className="muted">Create a platoon before targeting platoons.</p> : <div className="selection-grid">{platoons.map((p) => <label className="check-card" key={p.platoon_id}><input type="checkbox" checked={form.platoon_ids.includes(Number(p.platoon_id))} onChange={() => toggleRecipient('platoon_ids', Number(p.platoon_id))}/><span>{p.platoon_name}</span><small>{p.cadet_count} cadets</small></label>)}</div>}</fieldset>}
           {form.audience_type === 'cadets' && <fieldset className="selection-field"><legend>Select cadets</legend><div className="selection-grid">{cadets.map((c) => <label className="check-card" key={c.cadet_id}><input type="checkbox" checked={form.cadet_ids.includes(Number(c.cadet_id))} onChange={() => toggleRecipient('cadet_ids', Number(c.cadet_id))}/><span>{c.last_name}, {c.first_name}</span><small>{c.student_id}</small></label>)}</div></fieldset>}
           <div className="field-row">
-            <div className="field"><label htmlFor="ann-publish">Publish date and time <span className="opt">(optional)</span></label><input id="ann-publish" type="datetime-local" value={form.publish_at} onChange={(e) => setField('publish_at', e.target.value)} /><p className="field-help">Use with Scheduled to publish later. Times use Asia/Manila.</p></div>
+            <div className="field"><label htmlFor="ann-publish">Publish date and time <span className="opt">(optional)</span></label><input id="ann-publish" type="datetime-local" disabled={form.status === 'Published'} value={form.publish_at} onChange={(e) => setField('publish_at', e.target.value)} /><p className="field-help">Published sends immediately. Use Scheduled to publish later. Times use Asia/Manila.</p></div>
             <div className="field"><label htmlFor="ann-expire">Expiration date and time <span className="opt">(optional)</span></label><input id="ann-expire" type="datetime-local" value={form.expires_at} onChange={(e) => setField('expires_at', e.target.value)} /></div>
           </div>
-          <div className="page-actions"><button className="btn btn-primary" disabled={saving}>{saving ? 'Saving…' : editingId ? 'Save changes' : 'Save announcement'}</button><button type="button" className="btn btn-secondary" onClick={() => setPanelOpen(false)}>Cancel</button></div>
+          <div className="page-actions"><button className="btn btn-primary" disabled={saving}>{saving ? 'Saving…' : editingId ? form.status === 'Published' ? 'Publish now' : 'Save changes' : form.status === 'Published' ? 'Publish now' : 'Save announcement'}</button><button type="button" className="btn btn-secondary" onClick={() => setPanelOpen(false)}>Cancel</button></div>
         </form>
       </section>}
 
