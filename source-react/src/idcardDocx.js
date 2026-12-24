@@ -189,9 +189,9 @@ export function buildIdCardDocx({ cadet, photoDataUri, logoDataUri, attendanceQr
   const studentId = String(cadet.student_id || '');
   const qrCaption = 'ADSSU ROTC · ' + fullName;
   const contact = [
-    ['CONTACT NUMBER', cadet.contact_no || 'Not provided', 590],
-    ['ADDRESS', cadet.address || 'Not provided', 780],
-    ['EMAIL', cadet.email || 'Not provided', 620],
+    ['CONTACT NUMBER', cadet.contact_no || 'Not provided', 750],
+    ['ADDRESS', cadet.address || 'Not provided', 950],
+    ['EMAIL', cadet.email || 'Not provided', 750],
   ];
   const imageFiles = [
     ['photo.png', photo.bytes, 'rIdPhoto'],
@@ -201,26 +201,28 @@ export function buildIdCardDocx({ cadet, photoDataUri, logoDataUri, attendanceQr
   if (facebookQr) imageFiles.push(['facebook-qr.png', facebookQr.bytes, 'rIdFacebookQr']);
 
   const photoParagraph = paragraph(drawing('rIdPhoto', 4.25, 4.25, 'Cadet ID photo', 1), { align: 'center' });
-  const logoRun = drawing('rIdSeal', 0.82, 0.82, 'ADSSU ROTC seal', 2);
+  const frontLogoRun = drawing('rIdSeal', 0.82, 0.82, 'ADSSU ROTC seal', 2);
+  const backLogoRun = drawing('rIdSeal', 0.82, 0.82, 'ADSSU ROTC seal', 5);
   const school = 'AGUSAN DEL SUR STATE UNIVERSITY';
   const frontRows = [
-    row(paragraph(logoRun + run(' ROTC CADET ID', { font: 'Stardos Stencil', size: 19, color: 'FFFFFF' }), { align: 'center', after: 25 }) +
+    row(paragraph(frontLogoRun + run(' ROTC CADET ID', { font: 'Stardos Stencil', size: 19, color: 'FFFFFF' }), { align: 'center', after: 25 }) +
       paragraph(run(school, { size: 11, color: 'E6D6A9', bold: true }), { align: 'center' }), 700, { fill: '203D2B', margins: { top: 60, bottom: 60, start: 80, end: 80 } }),
-    row(photoParagraph, 2540, { margins: { top: 60, bottom: 60, start: 100, end: 100 } }),
+    row(photoParagraph, 2550, { margins: { top: 60, bottom: 60, start: 100, end: 100 } }),
     row(paragraph(run('CADET NAME', { size: 11, color: '667266', bold: true, spacing: 16 }), { after: 30 }) +
       paragraph(run(fullName.toUpperCase(), { font: 'Stardos Stencil', size: 22, color: '17251C' }), { after: 35 }) +
       paragraph(run('STUDENT ID · ' + studentId, { font: 'Stardos Stencil', size: 16, color: '314D37' }), { after: 25 }) +
-      paragraph(run(String(cadet.course || '') + ' · Year ' + String(cadet.year_level || ''), { size: 13, color: '586659' })), 1050, { margins: { top: 40, bottom: 40, start: 100, end: 100 } }),
+      paragraph(run(String(cadet.course || '') + ' · Year ' + String(cadet.year_level || ''), { size: 13, color: '586659' })), 1250, { margins: { top: 40, bottom: 40, start: 100, end: 100 } }),
     row(paragraph(drawing('rIdAttendanceQr', 2.05, 2.05, 'Permanent attendance QR code', 3), { align: 'center', after: 20 }) +
-      paragraph(run(qrCaption, { size: 9, color: '314D37', bold: true })), 1700, { margins: { top: 20, bottom: 20, start: 50, end: 50 } }),
+      paragraph(run(qrCaption, { size: 9, color: '314D37', bold: true })), 1800, { margins: { top: 20, bottom: 20, start: 50, end: 50 } }),
     row(paragraph(run('ADSSU ROTC UNIT · OFFICIAL CADET ID', { font: 'Stardos Stencil', size: 11, color: '59665A' })), 300, { margins: { top: 0, bottom: 0, start: 50, end: 50 } }),
+    row(paragraph(''), 509, { margins: { top: 0, bottom: 0, start: 0, end: 0 } }),
   ];
 
   const backRows = [
-    row(paragraph(logoRun + run('  ADSSU ROTC', { font: 'Stardos Stencil', size: 23, color: '203D2B' }), { align: 'center', after: 15 }) +
-      paragraph(run(school, { size: 11, color: '667266' }), { align: 'center' }), 760, { margins: { top: 35, bottom: 35, start: 90, end: 90 } }),
-    row(paragraph(run('IN CASE ID IS LOST', { font: 'Stardos Stencil', size: 18, color: 'FFFFFF' })), 480, { fill: '203D2B', margins: { top: 45, bottom: 45, start: 80, end: 80 } }),
-    row(paragraph(run('Please contact the cadet using the information below.', { size: 12, color: '667266' })), 360, { margins: { top: 25, bottom: 25, start: 100, end: 100 } }),
+    row(paragraph(backLogoRun + run('  ADSSU ROTC', { font: 'Stardos Stencil', size: 23, color: '203D2B' }), { align: 'center', after: 15 }) +
+      paragraph(run(school, { size: 11, color: '667266' }), { align: 'center' }), 950, { margins: { top: 35, bottom: 35, start: 90, end: 90 } }),
+    row(paragraph(run('IN CASE ID IS LOST', { font: 'Stardos Stencil', size: 18, color: 'FFFFFF' })), 600, { fill: '203D2B', margins: { top: 45, bottom: 45, start: 80, end: 80 } }),
+    row(paragraph(run('Please contact the cadet using the information below.', { size: 12, color: '667266' })), 500, { margins: { top: 25, bottom: 25, start: 100, end: 100 } }),
   ];
   for (const [label, value, height] of contact) {
     backRows.push(row(
@@ -235,8 +237,8 @@ export function buildIdCardDocx({ cadet, photoDataUri, logoDataUri, attendanceQr
       paragraph(run('SCAN TO OPEN FACEBOOK PROFILE', { size: 10, color: '314D37', bold: true }), { after: 5 }) +
       paragraph(run(String(cadet.facebook || ''), { size: 9, color: '53645A' }))
     : paragraph(run('Facebook profile not provided', { size: 12, color: '667266' }));
-  backRows.push(row(facebook, 1450, { fill: 'FBFCFA', borders: true, borderColor: 'CBD3CA', margins: { top: 35, bottom: 35, start: 80, end: 80 } }));
-  backRows.push(row(paragraph(run('This card is for ROTC identification and attendance purposes.', { size: 10, color: '788277' })), 300, { margins: { top: 30, bottom: 30, start: 70, end: 70 } }));
+  backRows.push(row(facebook, 1800, { fill: 'FBFCFA', borders: true, borderColor: 'CBD3CA', margins: { top: 35, bottom: 35, start: 80, end: 80 } }));
+  backRows.push(row(paragraph(run('This card is for ROTC identification and attendance purposes.', { size: 10, color: '788277' })), 509, { margins: { top: 30, bottom: 30, start: 70, end: 70 } }));
 
   const pageBreak = '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
   const documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
