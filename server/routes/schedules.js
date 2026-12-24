@@ -87,16 +87,16 @@ export async function handleSchedules(req, res, url, user, body) {
 
   if (method === 'GET') {
     const search = String(url.searchParams.get('q') || '').trim().slice(0, 120);
-    const params = [];
+    const params = [user.role === 'attendance_officer' ? requireOfficerPlatoon(user) : null];
     const conditions = [];
-    const officerPlatoonParam = user.role === 'attendance_officer' ? (params.push(requireOfficerPlatoon(user)), params.length) : null;
     if (search) {
       params.push(`%${search}%`);
-      conditions.push('(s.title ILIKE $1 OR s.location ILIKE $1 OR s.activity_type ILIKE $1)');
+      const searchParam = `$${params.length}`;
+      conditions.push(`(s.title ILIKE ${searchParam} OR s.location ILIKE ${searchParam} OR s.activity_type ILIKE ${searchParam})`);
     }
     if (user.role === 'attendance_officer') {
       conditions.push("s.status='open'");
-      conditions.push("EXISTS (SELECT 1 FROM session_roster officer_sr WHERE officer_sr.session_id=s.id AND officer_sr.eligibility='eligible' AND officer_sr.platoon_id_at_session=$"+officerPlatoonParam+")");
+      conditions.push("EXISTS (SELECT 1 FROM session_roster officer_sr WHERE officer_sr.session_id=s.id AND officer_sr.eligibility='eligible' AND officer_sr.platoon_id_at_session=$1)");
     }
     const where = conditions.length ? 'WHERE ' + conditions.join(' AND ') : '';
 
@@ -114,9 +114,9 @@ export async function handleSchedules(req, res, url, user, body) {
               COUNT(DISTINCT a.id)::int AS recorded,COUNT(DISTINCT sr.cadet_id) FILTER (WHERE sr.eligibility='eligible')::int AS roster_count,
               TRUE AS roster_is_complete
          FROM training_sessions s
-         LEFT JOIN session_roster sr ON sr.session_id=s.id AND (" + (user.role === 'attendance_officer' ? 'sr.platoon_id_at_session=
-         LEFT JOIN training_session_platoons sp ON sp.session_id=s.id AND (" + (user.role === 'attendance_officer' ? 'sp.platoon_id=
-         LEFT JOIN platoons p ON p.id=sp.platoon_id
+         LEFT JOIN session_roster sr ON sr.session_id=s.id AND ($1::bigint IS NULL OR sr.platoon_id_at_session=$1)
+         LEFT JOIN training_session_platoons sp ON sp.session_id=s.id AND ($1::bigint IS NULL OR sp.platoon_id=$1)
+                  LEFT JOIN platoons p ON p.id=sp.platoon_id
          LEFT JOIN attendance a ON a.session_id=s.id AND a.cadet_id=sr.cadet_id
         ${where}
         GROUP BY s.id
