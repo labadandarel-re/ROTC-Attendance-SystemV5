@@ -5,6 +5,7 @@ import './index.css';
 import './idcard.css';
 import './ui-redesign.css';
 import './tactical-skin.css';
+import './v5-final-overrides.css';
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
