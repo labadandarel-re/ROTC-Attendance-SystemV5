@@ -10,7 +10,15 @@ const blank = {
   title: '', message: '', priority: 'Normal', audience_type: 'all',
   status: 'Published', publish_at: '', expires_at: '', platoon_ids: [], cadet_ids: [],
 };
-const localInput = (value) => value ? String(value).replace(' ', 'T').slice(0, 16) : '';
+const localInput = (value) => {
+  if (!value) return '';
+  const raw = String(value);
+  if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2})?$/.test(raw)) return raw.replace(' ', 'T').slice(0, 16);
+  const date = new Date(raw);
+  if (Number.isNaN(date.getTime())) return '';
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(date).map(({ type, value }) => [type, value]));
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
+};
 
 export default function Announcements({ notify, handleError }) {
   const [rows, setRows] = useState([]);
