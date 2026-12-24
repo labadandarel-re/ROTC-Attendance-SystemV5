@@ -17,6 +17,18 @@ export function assertCadetInOfficerPlatoon(user, cadetPlatoonId) {
   }
 }
 
+
+export function authorizeOfficerEndpoint(user,{method,path,action}) {
+  const platoonId=requireOfficerPlatoon(user);
+  const accountAction=path==='auth.php'&&['me','logout','change-password','activity'].includes(action);
+  if(accountAction)return platoonId;
+  const allowed=
+    (method==='GET'&&path==='schedules.php')||
+    (path==='attendance.php'&&((method==='GET'&&['roster','offline_roster'].includes(action))||(method==='POST'&&['scan','lookup','event','offline_sync'].includes(action))))||
+    (method==='GET'&&path==='cadet-photo.php'&&action==='');
+  if(!allowed)throw deny('Attendance Officers may only access their assigned platoon attendance station, account security, and authorized cadet photos.');
+  return platoonId;
+}
 export function assertOfflineOwner(user, event) {
   if (user?.role !== 'attendance_officer') return;
   requireOfficerPlatoon(user);
