@@ -25,6 +25,7 @@ function publicUser(row) {
     station_name:row.station_name||'',
     platoon_id:row.platoon_id===null||row.platoon_id===undefined?null:Number(row.platoon_id),
     platoon_name:row.platoon_name||'',
+    platoon_is_active:row.platoon_id===null||row.platoon_id===undefined?false:row.platoon_is_active===true,
     must_change_password:Boolean(row.must_change_password),
     session_version:Number(row.session_version),
   };
@@ -108,7 +109,7 @@ export async function handleAuth(req, res, url, session, body) {
     const result = await query(
       `SELECT u.id AS user_id,u.username,u.password_hash,u.role,u.cadet_id,u.station_id,
               u.is_active,u.must_change_password,u.session_version,u.locked_until,u.failed_login_count,
-              u.display_name,c.first_name,c.middle_name,c.last_name,st.name AS station_name,u.platoon_id,pl.name AS platoon_name
+              u.display_name,c.first_name,c.middle_name,c.last_name,st.name AS station_name,u.platoon_id,pl.name AS platoon_name,pl.is_active AS platoon_is_active
          FROM users u
          LEFT JOIN cadets c ON c.id=u.cadet_id
          LEFT JOIN stations st ON st.id=u.station_id
