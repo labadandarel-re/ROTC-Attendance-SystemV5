@@ -216,7 +216,7 @@ export async function updateOfflineQueueItem(requestId,userId,changes) {
 
 
 export async function saveOfflineIdentity(user) {
-  if (!user || user.role !== 'attendance_officer' || user.must_change_password || !Number.isInteger(Number(user.user_id)) || (!Number.isSafeInteger(Number(user.platoon_id)) || Number(user.platoon_id)<=0)) return;
+  if (!user || user.role !== 'attendance_officer' || user.must_change_password || !Number.isInteger(Number(user.user_id)) || (!Number.isSafeInteger(Number(user.platoon_id)) || Number(user.platoon_id)<=0 || user.platoon_is_active!==true)) return;
   const allowed = {
     user_id: Number(user.user_id),
     name: user.name,
@@ -225,6 +225,7 @@ export async function saveOfflineIdentity(user) {
     station_name: user.station_name ?? null,
     platoon_id: Number(user.platoon_id),
     platoon_name: user.platoon_name ?? null,
+    platoon_is_active: true,
     must_change_password: false,
     valid_until: Date.now() + (12 * 60 * 60 * 1000),
   };
@@ -236,7 +237,7 @@ export async function readOfflineIdentity() {
   const tx = db.transaction([META], 'readonly');
   const row = await requestResult(tx.objectStore(META).get('offline_user'));
   db.close();
-  if (!row?.value || row.value.valid_until < Date.now() || row.value.role !== 'attendance_officer' || !Number.isInteger(Number(row.value.user_id)) || (!Number.isSafeInteger(Number(row.value.platoon_id)) || Number(row.value.platoon_id)<=0)) return null;
+  if (!row?.value || row.value.valid_until < Date.now() || row.value.role !== 'attendance_officer' || !Number.isInteger(Number(row.value.user_id)) || (!Number.isSafeInteger(Number(row.value.platoon_id)) || Number(row.value.platoon_id)<=0) || row.value.platoon_is_active!==true) return null;
   return row.value;
 }
 
