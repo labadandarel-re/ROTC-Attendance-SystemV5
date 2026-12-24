@@ -92,6 +92,12 @@ export default function Scanner({ notify, handleError, goto, canManageCadets = f
   const live = useRef({ scheduleId: '', mode: 'IN' });
   live.current = { scheduleId, mode };
 
+  useEffect(()=>{
+    if(!attendanceOfficer||manualKeyboard)return;
+    const frame=requestAnimationFrame(()=>codeInputRef.current?.focus?.({preventScroll:true}));
+    return ()=>cancelAnimationFrame(frame);
+  },[attendanceOfficer,manualKeyboard]);
+
   useEffect(() => {
     api('schedules.php').then(async (r) => {
       setSchedules(r.data);
@@ -306,6 +312,7 @@ export default function Scanner({ notify, handleError, goto, canManageCadets = f
         }
         if (err.status === 401) { setResult({type:'error',code:'auth_error',message:'Server/Auth Error. Your sign-in session has expired. Sign in again before scanning.'}); handleError(err); return; }
         if (err.status===403 && /wrong platoon|pending platoon assignment|not authorized for your assigned platoon/i.test(err.message||'')) { setResult({type:'error',code:'wrong_platoon',message:/pending platoon assignment/i.test(err.message||'')?'Pending platoon assignment. Contact Admin / S1 Personnel.':'Wrong Platoon. This QR is not authorized for your assigned platoon.'}); return; }
+        if(err.status===403){setResult({type:'error',code:'auth_error',message:'Server/Auth Error. Your security session may have expired. Refresh the page and sign in again.'});handleError(err);return;}
         let recognizedCadet = null;
         if (err.status>=500) { setResult({type:'error',code:'server_error',message:'Server/Auth Error. The server could not confirm this scan. No attendance success is shown.'}); return; }
         if (!/QR code not recognized|QR token not recognized|old or replaced QR code/i.test(err.message || '')) {
@@ -316,7 +323,7 @@ export default function Scanner({ notify, handleError, goto, canManageCadets = f
         }
         setPhotoLoadFailed(false);
         const windowClosed = /attendance window is closed|attendance is not open for this training session/i.test(err.message || '');
-        setResult({ type: 'error', code:err.status===409?'offline_sync_conflict':undefined, qrVerified: Boolean(recognizedCadet), attendanceRecorded: false,
+        setResult({ type: 'error', code:undefined, qrVerified: Boolean(recognizedCadet), attendanceRecorded: false,
           windowClosed, attemptedDirection: selectedMode, message: err.message, cadet: recognizedCadet || undefined,
           photoPath: recognizedCadet?.photo_path || null });
       }
@@ -555,7 +562,7 @@ export default function Scanner({ notify, handleError, goto, canManageCadets = f
             <button type="button" className="btn btn-quiet btn-sm" onClick={() => setResult(null)} aria-label="Dismiss scan verification">Dismiss</button>
           </div>
         </div>
-        {!panelMinimized && <><p className="scan-verification-session">Active session: {current?.activity_name || 'No training session selected'}</p><p className="scan-verification-message">{result.message}</p>
+        {!panelMinimized && <><p className="scan-verification-session">Active session: {current?.activity_name || 'No training session selected'}{current?.training_date ? ` · ${formatDate(current.training_date)}` : ''}{current?.start_time ? ` · ${formatTime(current.start_time)}–${formatTime(current.end_time)}` : ''}</p><p className="scan-verification-message">{result.message}</p>
         {result.windowClosed && <p className="scan-verification-guidance">The server did not save an attendance event because this attempt was outside the configured attendance window: <strong>{windowState.range || 'not available'}</strong>. The QR identity result is shown separately above. Ask Admin / S1 to check the selected session or select the correct session. The scanner will not bypass the attendance time rule.</p>}
         {result.offline && <p className="scan-verification-guidance">This scan is saved on this device. It is not part of the central attendance register until the server accepts synchronization.</p>}
         {result.cadet && <div className="scan-verification-person">
