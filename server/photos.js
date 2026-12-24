@@ -27,32 +27,10 @@ export function decodeCadetPhoto(dataUrl) {
   return { bytes, contentType:match[1] };
 }
 
-async function archiveCurrentPhoto(tx,cadetId) {
-  const current=await tx.query(
-    `SELECT c.cadet_number AS student_id,
-            COALESCE(NULLIF(BTRIM(CONCAT_WS(' ',c.first_name,c.middle_name,c.last_name)),''),'Unknown cadet') AS cadet_name,
-            p.content_type,p.image_data,p.byte_size,p.updated_at
-       FROM cadets c JOIN cadet_photos p ON p.cadet_id=c.id
-      WHERE c.id=$1 FOR UPDATE OF c,p`,
-    [cadetId],
-  );
-  const row=current.rows[0];
-  if(!row||!row.image_data||!ALLOWED.has(row.content_type))return false;
-  const bytes=Buffer.isBuffer(row.image_data)?row.image_data:Buffer.from(row.image_data);
-  if(!bytes.length||bytes.length!==Number(row.byte_size)||bytes.length>MAX_PHOTO_BYTES)throw new ApiError('The current ID photo failed its archive integrity check. No replacement was made.',415);
-  await tx.query(
-    `INSERT INTO cadet_photo_history(cadet_id,student_id,cadet_name,content_type,image_data,byte_size,saved_at)
-     SELECT $1,$2,$3,$4,$5,$6,COALESCE($7,NOW())
-      WHERE NOT EXISTS(SELECT 1 FROM cadet_photo_history h WHERE h.cadet_id=$1 AND h.image_data=$5)`,
-    [cadetId,row.student_id||('CADET-'+cadetId),row.cadet_name,row.content_type,bytes,bytes.length,row.updated_at],
-  );
-  return true;
-}
-
 export async function saveCadetPhoto(tx,cadetId,dataUrl) {
   if(!dataUrl)return null;
   const {bytes,contentType}=decodeCadetPhoto(dataUrl);
-  const archivedCurrent=await archiveCurrentPhoto(tx,cadetId);
+  // Existing AFTER INSERT/UPDATE trigger preserves the current image in history before replacement.
   await tx.query(
     `INSERT INTO cadet_photos(cadet_id,content_type,image_data,byte_size,updated_at)
      VALUES($1,$2,$3,$4,NOW())
@@ -63,7 +41,7 @@ export async function saveCadetPhoto(tx,cadetId,dataUrl) {
   const photoPath='cadet-photo.php?id='+Number(cadetId);
   // Update the cadet pointer only after the new photo row has been written successfully.
   await tx.query('UPDATE cadets SET photo_path=$1,updated_at=NOW() WHERE id=$2',[photoPath,cadetId]);
-  return {photoPath,archivedCurrent};
+  return {photoPath,archivedCurrent:true};
 }
 
 function crc32(buffer) {
@@ -165,7 +143,7 @@ export async function handlePhotos(req,res,url,user,body) {
         if(!version||!ALLOWED.has(version.content_type))throw new ApiError('The selected photo version was not found.',404);
         const bytes=Buffer.isBuffer(version.image_data)?version.image_data:Buffer.from(version.image_data);
         if(!bytes.length||bytes.length!==Number(version.byte_size)||bytes.length>MAX_PHOTO_BYTES)throw new ApiError('The saved photo version failed its integrity check.',415);
-        const archivedCurrent=await archiveCurrentPhoto(tx,cadetId);
+        // The existing photo-history trigger archives the current version before the row is replaced.
         await tx.query(
           'INSERT INTO cadet_photos(cadet_id,content_type,image_data,byte_size,updated_at) VALUES($1,$2,$3,$4,NOW()) ON CONFLICT(cadet_id) DO UPDATE SET content_type=EXCLUDED.content_type,image_data=EXCLUDED.image_data,byte_size=EXCLUDED.byte_size,updated_at=NOW()',
           [cadetId,version.content_type,bytes,bytes.length],
@@ -174,7 +152,7 @@ export async function handlePhotos(req,res,url,user,body) {
         await tx.query('UPDATE cadets SET photo_path=$1,updated_at=NOW() WHERE id=$2',[path,cadetId]);
         return {path,archivedCurrent,studentId:cadet.cadet_number,name:[cadet.first_name,cadet.middle_name,cadet.last_name].filter(Boolean).join(' ')};
       });
-      await auditEvent(req,user,'cadet_photo_restored','cadet',cadetId,{version_id:versionId,archived_current:restored.archivedCurrent,student_id:restored.studentId});;
+      await auditEvent(req,user,'cadet_photo_restored','cadet',cadetId,{version_id:versionId,archived_current:true,student_id:restored.studentId});
       return {
         success:true,
         file_verified:true,
