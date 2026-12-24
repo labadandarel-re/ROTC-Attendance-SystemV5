@@ -165,7 +165,7 @@ export async function enqueueOfflineScan({ sessionId,cadet,direction,recordedAt,
       try {
         const history = get.result || [];
         const previous = history
-          .filter((entry) => entry.session_id === sid && entry.cadet_id === cid && entry.status !== 'failed')
+          .filter((entry) => Number(entry.user_id)===actor && entry.session_id===sid && entry.cadet_id===cid && entry.status!=='failed')
           .sort((a, b) => new Date(b.recorded_at).getTime() - new Date(a.recorded_at).getTime())[0];
         const baselineAt = cadet.last_event_at ? new Date(cadet.last_event_at).getTime() : 0;
         const previousAt = previous ? new Date(previous.recorded_at).getTime() : baselineAt;
@@ -216,7 +216,7 @@ export async function updateOfflineQueueItem(requestId,userId,changes) {
 
 
 export async function saveOfflineIdentity(user) {
-  if (!user || user.role !== 'attendance_officer' || user.must_change_password || !Number.isInteger(Number(user.user_id)) || !Number.isInteger(Number(user.platoon_id))) return;
+  if (!user || user.role !== 'attendance_officer' || user.must_change_password || !Number.isInteger(Number(user.user_id)) || (!Number.isSafeInteger(Number(user.platoon_id)) || Number(user.platoon_id)<=0)) return;
   const allowed = {
     user_id: Number(user.user_id),
     name: user.name,
@@ -236,7 +236,7 @@ export async function readOfflineIdentity() {
   const tx = db.transaction([META], 'readonly');
   const row = await requestResult(tx.objectStore(META).get('offline_user'));
   db.close();
-  if (!row?.value || row.value.valid_until < Date.now() || row.value.role !== 'attendance_officer' || !Number.isInteger(Number(row.value.user_id)) || !Number.isInteger(Number(row.value.platoon_id))) return null;
+  if (!row?.value || row.value.valid_until < Date.now() || row.value.role !== 'attendance_officer' || !Number.isInteger(Number(row.value.user_id)) || (!Number.isSafeInteger(Number(row.value.platoon_id)) || Number(row.value.platoon_id)<=0)) return null;
   return row.value;
 }
 
