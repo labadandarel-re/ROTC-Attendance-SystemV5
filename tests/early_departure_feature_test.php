@@ -17,6 +17,9 @@ $announcements = $read('source-react/src/components/Announcements.jsx');
 $migration = $read('docs/migrations/20261224190000_add_early_departure_explanations.sql');
 
 $checks = [
+    'Admin status and officer platoon filters use bound SQL placeholders' =>
+        str_contains($route, 'where.push(`r.status=${params.length}`);') &&
+        str_contains($route, 'where.push(`sr.platoon_id_at_session=${params.length}`);'),
     'Cadets can submit only against their own attendance record' =>
         str_contains($route, "requireRole(user,['cadet'])") && str_contains($route, 'a.cadet_id=$2'),
     'Early departure requires a verified Time In and no Time Out' =>
