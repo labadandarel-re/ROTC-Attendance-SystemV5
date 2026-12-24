@@ -120,8 +120,7 @@ async function recordEvent({ sessionId, cadet, direction, source, user, idempote
     if (offline && last && recordedAt.getTime() < new Date(last.occurred_at).getTime()) {
       throw new ApiError('This offline scan is older than a later attendance event already on the server. It needs administrator review.', 409);
     }
-    if (last && last.event_type === direction
-        && Math.abs(recordedAt.getTime() - new Date(last.occurred_at).getTime()) <= 120_000) {
+    if (last && Math.abs(recordedAt.getTime() - new Date(last.occurred_at).getTime()) <= 120_000) {
       return {
         duplicate: true,event_type: last.event_type,recorded_at: last.occurred_at,
         status: null,attendance_id: null,idempotency_key: idempotencyKey,
