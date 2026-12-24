@@ -63,6 +63,7 @@ export default function Scanner({ notify, handleError, goto, canManageCadets = f
   const [panelMinimized,setPanelMinimized] = useState(false);
   const [panelPosition,setPanelPosition] = useState(null);
   const [cameraFacing,setCameraFacing] = useState('environment');
+  const [manualKeyboard,setManualKeyboard] = useState(false);
   const [cameraOn, setCameraOn] = useState(false);
   const [cameraStarting, setCameraStarting] = useState(false);
   const [cameraError, setCameraError] = useState('');
@@ -235,30 +236,7 @@ export default function Scanner({ notify, handleError, goto, canManageCadets = f
     };
   }, [refreshOfflineReadiness, refreshPendingCount, syncPendingAttendance]);
 
-  useEffect(() => {
-    if (!result || !resultRef.current) return;
-    const node = resultRef.current;
-    const frame = requestAnimationFrame(() => {
-      const bounds = node.getBoundingClientRect();
-      const visible = bounds.top >= 8 && bounds.bottom <= window.innerHeight - 84;
-      if (!visible) {
-        const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-        node.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
-      }
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [result]);
 
-  useEffect(() => {
-    loadRoster();
-    setResult(null);
-    if (!navigator.onLine && scheduleId) {
-      countOfflineRoster(scheduleId,offlineOfficerId).then((count) => {
-        setOfflineCadetCount(count);
-        setOfflineReady(count > 0);
-      }).catch(() => { setOfflineReady(false); setOfflineCadetCount(0); });
-    }
-  }, [loadRoster,scheduleId,attendanceOfficer,offlineOfficerId]);
 
   const submitCode = useCallback(async (value) => {
     if (scanInFlightRef.current) return;
@@ -554,14 +532,14 @@ export default function Scanner({ notify, handleError, goto, canManageCadets = f
         <div className="notice-actions"><span className="caption-4">{syncing ? 'Syncing…' : `${pendingSyncCount} pending${failedSyncCount ? ` · ${failedSyncCount} need review` : ''}`}</span>{online && <button type="button" className="btn btn-secondary btn-sm" onClick={syncPendingAttendance} disabled={syncing || pendingSyncCount === 0}>{syncing ? 'Syncing' : 'Sync now'}</button>}</div>
       </div>}{failedQueue.length > 0 && <Notice type="warn" title="Offline scans need review">{failedQueue.slice(0, 5).map((item) => <p key={item.request_id}>Cadet #{item.cadet_id} · {item.direction}: {item.error || 'The server rejected this scan.'}</p>)}{failedQueue.length > 5 && <p>{failedQueue.length - 5} more records need review.</p>}{online && <button type="button" className="btn btn-secondary btn-sm" onClick={retryFailedAttendance} disabled={syncing}>Retry after resolving the issue</button>}</Notice>}
 
-      {result && <section ref={resultRef} tabIndex={-1} style={panelStyle} className={`scan-verification scan-verification-${result.type} ${panelMinimized?'is-minimized':''}`} role={result.type === 'error' ? 'alert' : 'status'} aria-live={result.type === 'error' ? 'assertive' : 'polite'} aria-atomic="true">
+      {result && <section ref={resultRef} tabIndex={-1} style={panelStyle} className={`scan-verification scan-verification-${result.type} scan-verification-code-${result.code||'normal'} ${panelMinimized?'is-minimized':''}`} role={result.type === 'error' ? 'alert' : 'status'} aria-live={result.type === 'error' ? 'assertive' : 'polite'} aria-atomic="true">
         <div className="scan-verification-main scan-verification-drag-handle" onPointerDown={beginPanelDrag} onPointerMove={movePanelDrag} onPointerUp={endPanelDrag} onPointerCancel={endPanelDrag}>
           <div className="scan-verification-icon"><Icon name={result.type === 'error' ? 'warning' : result.type === 'info' ? 'info' : 'checkCircle'} size={26} weight="fill" /></div>
           <div className="scan-verification-copy">
             <span className="scan-verification-kicker">{result.qrVerified
               ? (result.pendingSync ? 'QR VERIFIED · PENDING SYNC' : result.duplicate ? 'QR VERIFIED · DUPLICATE IGNORED' : result.attendanceRecorded ? `QR VERIFIED · ${result.eventType || result.attemptedDirection || mode} RECORDED` : 'QR VERIFIED · ATTENDANCE NOT RECORDED')
               : 'QR SCAN NOT VERIFIED'}</span>
-            <strong>{result.cadet?.name || (result.cadet ? [result.cadet.first_name, result.cadet.middle_name, result.cadet.last_name].filter(Boolean).join(' ') : '') || (result.type === 'error' ? 'Scan needs attention' : 'Attendance scan')}</strong>
+            <strong>{result.code==='wrong_platoon'?'Wrong Platoon':result.code==='auth_error'||result.code==='server_error'?'Server/Auth Error':result.code==='offline_sync_conflict'?'Offline Sync Conflict':result.cadet?.name || (result.cadet ? [result.cadet.first_name, result.cadet.middle_name, result.cadet.last_name].filter(Boolean).join(' ') : '') || (result.type === 'error' ? 'Scan needs attention' : 'Attendance scan')}</strong>
             {result.cadet && <span className="scan-verification-id">{result.cadet.student_id || 'Student ID unavailable'} · {result.cadet.formation_name || 'General'} / {result.cadet.platoon_name || 'No platoon'}</span>}
           </div>
           <div className="scan-verification-meta">
@@ -627,8 +605,9 @@ export default function Scanner({ notify, handleError, goto, canManageCadets = f
             <form onSubmit={onSubmit} className="scan-form">
               <div className="field">
                 <label htmlFor="code">QR code value</label>
-                <input id="code" ref={codeInputRef} value={code} onChange={(event) => setCode(event.target.value)} placeholder="Scan or type, then press Enter" autoComplete="off" autoCorrect="off" spellCheck={false} inputMode={attendanceOfficer?'none':'text'} className="mono" />
-                <p className="field-help">For a USB scanner or manual entry.</p>
+                <input id="code" ref={codeInputRef} value={code} onChange={(event) => setCode(event.target.value)} placeholder="Scan or type, then press Enter" autoComplete="off" autoCorrect="off" spellCheck={false} inputMode={attendanceOfficer&&!manualKeyboard?'none':'text'} className="mono" />
+                <p className="field-help">For USB/Bluetooth keyboard-mode scanners or manual entry. Tablet keyboard is suppressed during HID scanning.</p>
+                {attendanceOfficer && <button type="button" className="btn btn-quiet btn-sm" onClick={()=>{setManualKeyboard(v=>!v);requestAnimationFrame(()=>codeInputRef.current?.focus?.({preventScroll:true}));}}>{manualKeyboard?'Use HID scanner mode':'Type manually'}</button>}
               </div>
               <button className="btn btn-primary btn-block" disabled={!scheduleId}>Record {mode}</button>
             </form>
