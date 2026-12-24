@@ -381,7 +381,7 @@ export default function App() {
               {view === 'corrections' && user.role === 'admin' && <CorrectionRequests {...props} role="admin" />}
               {view === 'reports' && user.role === 'admin' && <Reports {...props} />}
               {view === 'system' && user.role === 'admin' && <SystemTools {...props} />}
-              {user.role === 'attendance_officer' && !user.platoon_id && <section className='panel pending-platoon-panel'><div className='panel-body'><h2>Pending platoon assignment</h2><p>Contact Admin / S1 to assign your platoon before attendance duty.</p></div></section>}{user.role === 'attendance_officer' && user.platoon_id && !['scan','account'].includes(view) && <Scanner {...props} attendanceOfficer platoonName={user.platoon_name} offlineOfficerId={user.user_id} />}
+              {user.role === 'attendance_officer' && user.platoon_id && !['scan','account'].includes(view) && <Scanner {...props} attendanceOfficer platoonName={user.platoon_name} offlineOfficerId={user.user_id} />}
             </>
           ) : (
             <CadetPortal view={view} {...props} />
