@@ -38,7 +38,7 @@ BEGIN
     ADD CONSTRAINT cadet_photo_history_content_type_check
     CHECK (content_type IN ('image/jpeg','image/png','image/webp'));
 EXCEPTION WHEN duplicate_object THEN NULL;
-END
+END;
 $constraints$;
 
 DO $constraints$
@@ -46,7 +46,7 @@ BEGIN
   ALTER TABLE cadet_photo_history
     ADD CONSTRAINT cadet_photo_history_byte_size_check CHECK (byte_size > 0);
 EXCEPTION WHEN duplicate_object THEN NULL;
-END
+END;
 $constraints$;
 
 DO $constraints$
@@ -54,7 +54,7 @@ BEGIN
   ALTER TABLE cadet_photo_history
     ADD CONSTRAINT cadet_photo_history_image_length_check CHECK (octet_length(image_data) = byte_size);
 EXCEPTION WHEN duplicate_object THEN NULL;
-END
+END;
 $constraints$;
 
 CREATE INDEX IF NOT EXISTS cadet_photo_history_cadet_idx
