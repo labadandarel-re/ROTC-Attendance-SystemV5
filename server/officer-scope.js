@@ -19,9 +19,9 @@ export function assertCadetInOfficerPlatoon(user, cadetPlatoonId) {
 
 
 export function authorizeOfficerEndpoint(user,{method,path,action}) {
-  const platoonId=requireOfficerPlatoon(user);
   const accountAction=path==='auth.php'&&['me','logout','change-password','activity'].includes(action);
-  if(accountAction)return platoonId;
+  if(accountAction)return null;
+  const platoonId=requireOfficerPlatoon(user);
   const allowed=
     (method==='GET'&&path==='schedules.php')||
     (path==='attendance.php'&&((method==='GET'&&['roster','offline_roster'].includes(action))||(method==='POST'&&['scan','lookup','event','offline_sync'].includes(action))))||
