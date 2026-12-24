@@ -15,19 +15,18 @@ function clientIp(req) {
 }
 
 function publicUser(row) {
-  const fullName = [row.first_name, row.middle_name, row.last_name].filter(Boolean).join(' ').trim();
   return {
-    user_id: Number(row.user_id),
-    username: row.username,
-    role: row.role,
-    cadet_id: row.cadet_id === null ? null : Number(row.cadet_id),
-    name: row.role === 'admin' ? 'Admin / S1 Personnel' : (row.display_name || fullName || row.username),
-    station_id: row.station_id === null ? null : Number(row.station_id),
-    station_name: row.station_name || '',
-    platoon_id: row.platoon_id === null || row.platoon_id === undefined ? null : Number(row.platoon_id),
-    platoon_name: row.platoon_name || '',
-    must_change_password: Boolean(row.must_change_password),
-    session_version: Number(row.session_version),
+    user_id:Number(row.user_id),
+    username:row.username,
+    role:row.role,
+    cadet_id:row.cadet_id===null?null:Number(row.cadet_id),
+    name:row.role==='admin'?'Admin / S1 Personnel':(row.display_name||[row.first_name,row.middle_name,row.last_name].filter(Boolean).join(' ')||row.username),
+    station_id:row.station_id===null?null:Number(row.station_id),
+    station_name:row.station_name||'',
+    platoon_id:row.platoon_id===null||row.platoon_id===undefined?null:Number(row.platoon_id),
+    platoon_name:row.platoon_name||'',
+    must_change_password:Boolean(row.must_change_password),
+    session_version:Number(row.session_version),
   };
 }
 
