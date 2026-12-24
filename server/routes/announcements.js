@@ -13,6 +13,13 @@ function audienceCondition(a, cadet, platoon) {
     "OR EXISTS (SELECT 1 FROM announcement_formations af WHERE af.announcement_id=" + a + ".id AND af.formation_id=" + platoon + ".formation_id))";
 }
 
+// datetime-local has no offset: interpret it as Philippine Standard Time.
+function parseAnnouncementDate(value) {
+  if (!value) return null;
+  const raw = String(value);
+  return new Date(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(raw) ? `${raw}+08:00` : raw);
+}
+
 function displayStatus(row) {
   if (row.expires_at && new Date(row.expires_at) <= new Date()) return 'Archived';
   if (!row.is_published) return 'Draft';
@@ -144,8 +151,8 @@ export async function handleAnnouncements(req, res, url, user, body) {
     const priority = normalizeStatus(body.priority || 'normal');
     const status = normalizeStatus(body.status || 'published');
     const audience = normalizeStatus(body.audience_type || 'all');
-    const publishAt = body.publish_at ? new Date(body.publish_at) : null;
-    const expiresAt = body.expires_at ? new Date(body.expires_at) : null;
+    const publishAt = parseAnnouncementDate(body.publish_at);
+    const expiresAt = parseAnnouncementDate(body.expires_at);
     if (status !== 'published' && publishAt && Number.isNaN(publishAt.getTime())) fail('Enter a valid publish date.');
     if (status === 'scheduled' && !publishAt) fail('Choose a publish date and time for a scheduled announcement.');
     if (expiresAt && Number.isNaN(expiresAt.getTime())) fail('Enter a valid expiry date.');
