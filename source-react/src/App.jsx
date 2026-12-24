@@ -19,6 +19,7 @@ const CorrectionRequests = lazy(() => import('./components/CorrectionRequests.js
 const Reports = lazy(() => import('./components/Reports.jsx'));
 const SystemTools = lazy(() => import('./components/SystemTools.jsx'));
 const AttendanceOfficers = lazy(() => import('./components/AttendanceOfficers.jsx'));
+const EarlyDepartureRequests = lazy(() => import('./components/EarlyDepartureRequests.jsx'));
 
 const logoUrl = `${import.meta.env.BASE_URL}adssu-rotc-logo.webp`;
 
@@ -27,6 +28,7 @@ const adminNav = [
     { id: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
     { id: 'scan', label: 'QR attendance', icon: 'scan' },
     { id: 'records', label: 'Attendance records', icon: 'clipboard' },
+    { id: 'early-departure', label: 'Early departure', icon: 'clock' },
   ] },
   { label: 'Unit', items: [
     { id: 'cadets', label: 'Cadets', icon: 'users' },
@@ -49,6 +51,7 @@ const adminNav = [
 const officerNav = [
   { label: 'Attendance duty', items: [
     { id: 'scan', label: 'QR attendance', icon: 'scan' },
+    { id: 'early-departure', label: 'Early departure requests', icon: 'clock' },
   ] },
   { label: 'Account', items: [
     { id: 'account', label: 'Account security', icon: 'shield' },
@@ -59,6 +62,7 @@ const cadetNav = [
     { id: 'profile', label: 'My profile and QR', icon: 'user' },
     { id: 'schedule', label: 'Training schedule', icon: 'calendar' },
     { id: 'attendance', label: 'My attendance', icon: 'activity' },
+    { id: 'early-departure', label: 'Early departure', icon: 'clock' },
     { id: 'announcements', label: 'Announcements', icon: 'mail' },
     { id: 'corrections', label: 'Correction requests', icon: 'flag' },
   ] },
@@ -382,9 +386,10 @@ export default function App() {
               {view === 'schedules' && user.role === 'admin' && <Schedules {...props} />}
               {view === 'announcements' && user.role === 'admin' && <Announcements {...props} />}
               {view === 'corrections' && user.role === 'admin' && <CorrectionRequests {...props} role="admin" />}
+              {view === 'early-departure' && (user.role === 'admin' || user.role === 'attendance_officer') && <EarlyDepartureRequests {...props} role={user.role} />}
               {view === 'reports' && user.role === 'admin' && <Reports {...props} />}
               {view === 'system' && user.role === 'admin' && <SystemTools {...props} />}
-              {user.role === 'attendance_officer' && user.platoon_id && user.platoon_is_active!==false && !['scan','account'].includes(view) && <Scanner {...props} attendanceOfficer platoonName={user.platoon_name} offlineOfficerId={user.user_id} />}
+              {user.role === 'attendance_officer' && user.platoon_id && user.platoon_is_active!==false && !['scan','account','early-departure'].includes(view) && <Scanner {...props} attendanceOfficer platoonName={user.platoon_name} offlineOfficerId={user.user_id} />}
             </>
           ) : (
             <CadetPortal view={view} {...props} />
