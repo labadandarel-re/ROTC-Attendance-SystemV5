@@ -146,7 +146,7 @@ export async function handleAnnouncements(req, res, url, user, body) {
     const audience = normalizeStatus(body.audience_type || 'all');
     const publishAt = body.publish_at ? new Date(body.publish_at) : null;
     const expiresAt = body.expires_at ? new Date(body.expires_at) : null;
-    if (publishAt && Number.isNaN(publishAt.getTime())) fail('Enter a valid publish date.');
+    if (status !== 'published' && publishAt && Number.isNaN(publishAt.getTime())) fail('Enter a valid publish date.');
     if (status === 'scheduled' && !publishAt) fail('Choose a publish date and time for a scheduled announcement.');
     if (expiresAt && Number.isNaN(expiresAt.getTime())) fail('Enter a valid expiry date.');
     if (!title || title.length > 180) fail('Enter an announcement title up to 180 characters.');
@@ -161,7 +161,9 @@ export async function handleAnnouncements(req, res, url, user, body) {
     if (audience === 'cadets' && !cadetIds.length) fail('Choose at least one cadet.');
     if (audience === 'formations' && !formationIds.length) fail('Choose at least one formation.');
     const isPublished = status !== 'draft';
-    const publishValue = status === 'published' ? (publishAt || new Date()) : publishAt;
+    // Explicit Published always overrides any stale/future scheduling field.
+    // Scheduled retains its supplied time; Draft is never visible to cadets.
+    const publishValue = status === 'published' ? new Date() : publishAt;
     if (expiresAt && publishValue && expiresAt <= publishValue) fail('The expiry time must be later than the publish time.');
 
     const savedId = await withTransaction(async tx => {
