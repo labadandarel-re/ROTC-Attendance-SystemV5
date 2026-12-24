@@ -9,6 +9,7 @@ import Status from './Status.jsx';
 import Empty from './Empty.jsx';
 import { CadetAnnouncements } from './Announcements.jsx';
 import CorrectionRequests from './CorrectionRequests.jsx';
+import EarlyDepartureRequests from './EarlyDepartureRequests.jsx';
 import PhilippineClock from './PhilippineClock.jsx';
 import TacticalCard from './TacticalCard.jsx';
 
@@ -260,6 +261,7 @@ export default function CadetPortal({ view, notify, handleError, goto }) {
 
   if (view === 'announcements') return <CadetAnnouncements notify={notify} handleError={handleError} />;
   if (view === 'corrections') return <CorrectionRequests role="cadet" notify={notify} handleError={handleError} schedules={schedules} />;
+  if (view === 'early-departure') return <EarlyDepartureRequests role="cadet" notify={notify} handleError={handleError} />;
 
   return (
     <div className="stack tac-view tac-cadet-attendance">
