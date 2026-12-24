@@ -374,7 +374,7 @@ export default function App() {
           ) : user.role === 'admin' || user.role === 'attendance_officer' ? (
             <>
               {view === 'dashboard' && user.role === 'admin' && <Dashboard {...props} />}
-              {user.role==='attendance_officer'&&!user.platoon_id&&!user.must_change_password ? <section className='panel pending-platoon-panel' role='status'><div className='panel-body'><div className='scan-verification-icon'><Icon name='shield' size={24}/></div><h2>Pending platoon assignment</h2><p>Your Attendance Officer account has not been assigned to a platoon yet. QR attendance, rosters, photo access, and synchronization remain unavailable until Admin / S1 assigns your platoon.</p><p className='field-help'>Your account is signed in, but no unrestricted platoon access is permitted.</p></div></section> : <>{view === 'scan' && <Scanner {...props} canManageCadets={user.role === 'admin'} attendanceOfficer={user.role === 'attendance_officer'} platoonName={user.platoon_name} offlineOfficerId={user.user_id} />}</>}
+              {user.role==='attendance_officer'&&(!user.platoon_id||user.platoon_is_active===false)&&!user.must_change_password ? <section className='panel pending-platoon-panel' role='status'><div className='panel-body'><div className='scan-verification-icon'><Icon name='shield' size={24}/></div><h2>Pending or inactive platoon assignment</h2><p>Your Attendance Officer account has no active platoon assignment. QR attendance, rosters, photo access, and synchronization remain unavailable until Admin / S1 assigns or reactivates your platoon.</p><p className='field-help'>Your account is signed in, but no unrestricted platoon access is permitted.</p></div></section> : <>{view === 'scan' && <Scanner {...props} canManageCadets={user.role === 'admin'} attendanceOfficer={user.role === 'attendance_officer'} platoonName={user.platoon_name} offlineOfficerId={user.user_id} />}</>}
               {view === 'records' && user.role === 'admin' && <Records {...props} />}
               {view === 'cadets' && user.role === 'admin' && <Cadets {...props} />}
               {view === 'officers' && user.role === 'admin' && <AttendanceOfficers {...props} />}
@@ -384,7 +384,7 @@ export default function App() {
               {view === 'corrections' && user.role === 'admin' && <CorrectionRequests {...props} role="admin" />}
               {view === 'reports' && user.role === 'admin' && <Reports {...props} />}
               {view === 'system' && user.role === 'admin' && <SystemTools {...props} />}
-              {user.role === 'attendance_officer' && user.platoon_id && !['scan','account'].includes(view) && <Scanner {...props} attendanceOfficer platoonName={user.platoon_name} offlineOfficerId={user.user_id} />}
+              {user.role === 'attendance_officer' && user.platoon_id && user.platoon_is_active!==false && !['scan','account'].includes(view) && <Scanner {...props} attendanceOfficer platoonName={user.platoon_name} offlineOfficerId={user.user_id} />}
             </>
           ) : (
             <CadetPortal view={view} {...props} />
