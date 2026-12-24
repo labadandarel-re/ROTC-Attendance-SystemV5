@@ -41,17 +41,17 @@ export async function handleEarlyDepartures(req, res, url, user, body) {
     if (user.role === 'cadet') {
       if (!user.cadet_id) throw new ApiError('Your account is not linked to a cadet record.',403);
       params.push(user.cadet_id);
-      where.push(`a.cadet_id=$${params.length}`);
+      where.push(`a.cadet_id::text=${params.length}::text`);
     } else if (user.role === 'attendance_officer') {
       const platoonId = requireOfficerPlatoon(user);
       params.push(platoonId);
-      where.push(`sr.platoon_id_at_session=$${params.length}`);
+      where.push(`sr.platoon_id_at_session::text=${params.length}::text`);
     }
     if (user.role === 'admin' || user.role === 'attendance_officer') {
       const filter = String(url.searchParams.get('status') || '').trim().toLowerCase();
       if (REQUEST_STATUSES.includes(filter)) {
         params.push(filter);
-        where.push(`r.status=$${params.length}`);
+        where.push(`r.status::text=${params.length}::text`);
       }
     }
 
@@ -138,7 +138,7 @@ export async function handleEarlyDepartures(req, res, url, user, body) {
            FROM attendance a
            JOIN training_sessions s ON s.id=a.session_id
            JOIN session_roster sr ON sr.session_id=a.session_id AND sr.cadet_id=a.cadet_id
-          WHERE a.id=$1 AND a.cadet_id=$2 AND sr.eligibility='eligible'
+          WHERE a.id::text=$1::text AND a.cadet_id::text=$2::text AND sr.eligibility='eligible'
           LIMIT 1 FOR UPDATE OF a`,
         [attendanceId,user.cadet_id],
       );
@@ -155,7 +155,7 @@ export async function handleEarlyDepartures(req, res, url, user, body) {
       }
       const prior = await tx.query(
         `SELECT id FROM attendance_early_departure_requests
-          WHERE attendance_id=$1 AND status IN ('pending','approved') LIMIT 1`,
+          WHERE attendance_id::text=$1::text AND status::text IN ('pending','approved') LIMIT 1`,
         [attendanceId],
       );
       if (prior.rows[0]) throw new ApiError('A pending or approved early-departure explanation already exists for this session.',409);
@@ -190,7 +190,7 @@ export async function handleEarlyDepartures(req, res, url, user, body) {
            JOIN attendance a ON a.id=r.attendance_id
            JOIN session_roster sr ON sr.session_id=a.session_id AND sr.cadet_id=a.cadet_id
            JOIN training_sessions s ON s.id=a.session_id
-          WHERE r.id=$1 LIMIT 1 FOR UPDATE OF r,a`,
+          WHERE r.id::text=$1::text LIMIT 1 FOR UPDATE OF r,a`,
         [requestId],
       );
       const request = found.rows[0];
