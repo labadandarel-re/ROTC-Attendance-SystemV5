@@ -7,6 +7,7 @@ import Icon from './Icon.jsx';
 import ActionDialog from './ActionDialog.jsx';
 import CadetPhotoHistory from './CadetPhotoHistory.jsx';
 import idStencilFontUrl from '../assets/fonts/StardosStencil-Regular.ttf?url';
+import { buildIdCardDocx } from '../idcardDocx.js';
 
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -25,6 +26,25 @@ async function imageUrlToDataUri(url) {
   const response = await fetch(url, { credentials: 'same-origin' });
   if (!response.ok) throw new Error('Could not load an image needed for the Word ID card.');
   return blobToDataUri(await response.blob());
+}
+
+async function imageDataUriToPngDataUri(dataUri) {
+  const image = new Image();
+  image.src = dataUri;
+  if (typeof image.decode === 'function') await image.decode();
+  else await new Promise((resolve, reject) => {
+    image.onload = resolve;
+    image.onerror = () => reject(new Error('Could not decode an image for the Word ID card.'));
+  });
+  const canvas = document.createElement('canvas');
+  canvas.width = image.naturalWidth || 640;
+  canvas.height = image.naturalHeight || 640;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('This browser cannot prepare images for the Word ID card.');
+  context.fillStyle = '#fff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/png');
 }
 
 function svgToPngDataUri(markup) {
@@ -231,6 +251,7 @@ export default function IDCardModal({ cadet, onClose, onCadetUpdated, adminMode 
   const [qrLoading, setQrLoading] = useState(!cadet.qr_code);
   const [qrError, setQrError] = useState('');
   const [actionDialog, setActionDialog] = useState(null);
+  const [exportingWord, setExportingWord] = useState(false);
   const [savedPhotoState, setSavedPhotoState] = useState(cadet.photo_path ? 'checking' : 'missing');
   const dialogRef = useRef(null);
   const onCloseRef = useRef(onClose);
@@ -421,65 +442,58 @@ export default function IDCardModal({ cadet, onClose, onCadetUpdated, adminMode 
   }
 
   async function downloadWordCard() {
-    if (!currentCadet.qr_code) { setActionDialog({ type: 'info', title: 'Permanent QR code is not ready', message: 'The permanent QR code is still loading. Please try again in a moment.' }); return; }
-    if (!canPrint || photoData || savingPhoto) {
+    if (!currentCadet.qr_code) {
+      setActionDialog({ type: 'info', title: 'Permanent QR code is not ready', message: 'The permanent QR code is still loading. Please try again in a moment.' });
+      return;
+    }
+    if (!canPrint || photoData || savingPhoto || exportingWord) {
       setActionDialog({ type: 'info', title: 'ID photo needs verification', message: 'Save and verify your ID photo before exporting the Word ID card.' });
       return;
     }
+
+    setExportingWord(true);
     try {
       const { photoUrl: finalPhotoUrl, logoUrl: finalLogoUrl } = getUrls(currentCadet);
-      const [photoDataUri, logoDataUri, attendanceQrData, facebookQrData, stencilFontData] = await Promise.all([
+      const facebookUrl = normalizeFacebookUrl(currentCadet.facebook);
+      const [photoSource, logoSource, attendanceQrDataUri, facebookQrDataUri, fontDataUri] = await Promise.all([
         imageUrlToDataUri(finalPhotoUrl),
         imageUrlToDataUri(finalLogoUrl),
         svgToPngDataUri(qrMarkup(currentCadet.qr_code)),
-        normalizeFacebookUrl(currentCadet.facebook) ? svgToPngDataUri(qrMarkup(normalizeFacebookUrl(currentCadet.facebook))) : Promise.resolve(''),
+        facebookUrl ? svgToPngDataUri(qrMarkup(facebookUrl)) : Promise.resolve(''),
         imageUrlToDataUri(idStencilFontUrl),
       ]);
-      const facebookUrl = normalizeFacebookUrl(currentCadet.facebook);
-      const safeId = String(currentCadet.student_id || 'CADET').replace(/[^A-Za-z0-9_-]+/g, '_');
-      const fullNameText = escapeHtml(`${currentCadet.first_name || ''} ${currentCadet.last_name || ''}`.trim());
-      const cell = (content, style = '') => `<td style="${style}">${content}</td>`;
-      const style = `
-        @font-face { font-family:'ADSSU Stencil'; src:url('${stencilFontData}') format('truetype'); font-style:normal; font-weight:400; }
-        @page Section1 { size:6.18cm 12.01cm; margin:0cm; }
-        div.Section1 { page:Section1; }
-        body { margin:0; padding:0; font-family:Arial,Helvetica,sans-serif; color:#17251c; }
-        .card { width:6.18cm; height:12.01cm; border:0.8mm solid #b18a3c; border-collapse:collapse; table-layout:fixed; mso-table-lspace:0pt; mso-table-rspace:0pt; }
-        .card td { padding:1.1mm 2mm; text-align:center; vertical-align:middle; }
-        .green { background:#203d2b; color:#fff; font-weight:bold; }
-        .gold { color:#e6d6a9; font-size:7pt; }
-        .photo { width:4.4cm; height:4.4cm; object-fit:cover; border:0.7mm solid #d5c18f; }
-        .seal { width:1.4cm; height:1.4cm; object-fit:contain; }
-        .name { font-family:'ADSSU Stencil',Georgia,serif; font-weight:400; font-size:11pt; text-transform:uppercase; }
-        .student { font-family:'ADSSU Stencil',Georgia,serif; color:#314d37; font-weight:400; font-size:9pt; }
-        .id-label { display:block; color:#667266; font-size:6pt; font-weight:bold; letter-spacing:.4pt; }
-        .front-seal { width:.72cm; height:.72cm; object-fit:contain; vertical-align:middle; margin-right:1.5mm; }
-        .small { font-size:7pt; color:#586659; }
-        .attendance-qr { width:2.1cm; height:2.1cm; }
-        .qr-caption { display:block; color:#314d37; font-size:4.2pt; line-height:1.1; font-weight:bold; }
-        .info { text-align:left!important; border:0.3mm solid #cbd3ca; background:#fbfcfa; font-size:7pt; padding:1.5mm 2mm!important; word-wrap:break-word; overflow-wrap:anywhere; white-space:normal; }
-        .facebook-qr { width:1.8cm; height:1.8cm; }
-        .scan { font-size:6pt; font-weight:bold; color:#314d37; }
-        .url { font-size:5pt; color:#53645a; }
-        .footer { font-size:6pt; color:#667266; }
-      `;
-      const front = `<div class="Section1"><table class="card"><tr>${cell(`<img class="front-seal" src="${logoDataUri}" alt=""><strong>ROTC CADET ID</strong><br><span class="gold">AGUSAN DEL SUR STATE UNIVERSITY</span>`,'height:10mm;background:#203d2b;color:#fff;font-size:8pt;')}</tr><tr>${cell(`<img class="photo" src="${photoDataUri}" alt="Cadet photo">`,'height:47mm;')}</tr><tr>${cell(`<span class="id-label">CADET NAME</span><div class="name">${fullNameText}</div><span class="id-label">STUDENT ID · ${escapeHtml(currentCadet.student_id || '')}</span><div class="small">${escapeHtml(currentCadet.course || '')} · Year ${escapeHtml(currentCadet.year_level || '')}</div>`,'height:18mm;')}</tr><tr>${cell(`<img class="attendance-qr" src="${attendanceQrData}" alt="Attendance QR code"><br><span class="qr-caption">${escapeHtml(qrLabel)}</span>`,'height:29mm;')}</tr><tr>${cell('<span class="footer">ADSSU ROTC UNIT · OFFICIAL CADET ID</span>','height:6mm;')}</tr></table></div>`;
-      const facebookBlock = facebookUrl
-        ? `<img class="facebook-qr" src="${facebookQrData}" alt="Facebook profile QR"><br><span class="scan">SCAN TO OPEN MY FACEBOOK PROFILE</span><br><span class="url">${escapeHtml(facebookUrl)}</span>`
-        : '<span class="small">Facebook profile not provided</span>';
-      const back = `<div class="Section1"><table class="card"><tr>${cell(`<img class="seal" src="${logoDataUri}" alt="ADSSU ROTC seal"><br><strong>ADSSU ROTC</strong><br><span class="small">AGUSAN DEL SUR STATE UNIVERSITY</span>`,'height:16mm;')}</tr><tr>${cell('IN CASE ID IS LOST','height:7mm;background:#203d2b;color:#fff;font-weight:bold;font-size:9pt;')}</tr><tr>${cell('Please contact the cadet using the information below.','height:6mm;font-size:7pt;color:#667266;')}</tr><tr>${cell(`<strong class="small">CONTACT NUMBER</strong><br>${escapeHtml(currentCadet.contact_no || 'Not provided')}`,'height:10mm;text-align:left;')}</tr><tr>${cell(`<strong class="small">ADDRESS</strong><br>${escapeHtml(currentCadet.address || 'Not provided')}`,'height:16mm;text-align:left;')}</tr><tr>${cell(`<strong class="small">EMAIL</strong><br>${escapeHtml(currentCadet.email || 'Not provided')}`,'height:12mm;text-align:left;')}</tr><tr>${cell(facebookBlock,'height:28mm;')}</tr><tr>${cell('<span class="footer">This card is for ROTC identification and attendance purposes.</span>','height:4mm;')}</tr></table></div>`;
-      const wordHtml = `<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><meta name="ProgId" content="Word.Document"><title>ROTC ID - ${escapeHtml(currentCadet.student_id || '')}</title><style>${style}</style></head><body>${front}${back}</body></html>`;
-      const blob = new Blob(['\ufeff', wordHtml], { type: 'application/msword;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
+      const [photoDataUri, logoDataUri] = await Promise.all([
+        imageDataUriToPngDataUri(photoSource),
+        imageDataUriToPngDataUri(logoSource),
+      ]);
+      const blob = buildIdCardDocx({
+        cadet: { ...currentCadet, facebook: facebookUrl || currentCadet.facebook || '' },
+        photoDataUri,
+        logoDataUri,
+        attendanceQrDataUri,
+        facebookQrDataUri,
+        fontDataUri,
+      });
+      const safeId = String(currentCadet.student_id || 'CADET').normalize('NFKD').replace(/[^A-Za-z0-9_-]+/g, '_');
+      const safeName = fullName.normalize('NFKD').replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
+      const filename = 'ADSSU-ROTC-ID-' + safeId + (safeName ? '-' + safeName : '') + '.docx';
+      const objectUrl = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = `ADSSU-ROTC-ID-${safeId}.doc`;
+      anchor.href = objectUrl;
+      anchor.download = filename;
+      anchor.rel = 'noopener';
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 15000);
     } catch (error) {
-      setActionDialog({ type: 'info', title: 'Word export could not be completed', message: error.message || 'Could not export the editable Word ID card.' });
+      setActionDialog({
+        type: 'info',
+        title: 'Word export could not be completed',
+        message: error.message || 'Could not generate the editable Word ID card. Please try again.',
+      });
+    } finally {
+      setExportingWord(false);
     }
   }
 
@@ -543,9 +557,9 @@ export default function IDCardModal({ cadet, onClose, onCadetUpdated, adminMode 
         </div>
         <div className="id-card-export-actions">
           <button type="button" className="btn btn-primary" onClick={printCard} disabled={!canPrint || Boolean(photoData) || savingPhoto || qrLoading || !currentCadet.qr_code}><Icon name="printer" size={17} />{photoData ? 'Save photo before printing' : 'Print or save as PDF'}</button>
-          <button type="button" className="btn btn-secondary" onClick={downloadWordCard} disabled={!canPrint || Boolean(photoData) || savingPhoto || qrLoading || !currentCadet.qr_code}><Icon name="fileWord" size={17} />Export editable Word file</button>
+          <button type="button" className="btn btn-secondary" onClick={downloadWordCard} disabled={!canPrint || Boolean(photoData) || savingPhoto || exportingWord || qrLoading || !currentCadet.qr_code}><Icon name="fileWord" size={17} />{exportingWord ? 'Preparing Word file…' : 'Download editable Word (.docx)'}</button>
         </div>
-        <p className="id-card-print-help">The PDF and the Word file both use 6.18 cm × 12.01 cm per side. In Word, open Layout, then Size, then More Paper Sizes to adjust the size before printing.</p>
+        <p className="id-card-print-help">PDF and editable Word exports use 6.18 cm × 12.01 cm per side. The Word file includes the cadet photo, both QR codes, ADSSU seal, and embedded Stardos Stencil font. The front and back are separate pages.</p>
       </div>
     </div>
     <ActionDialog dialog={actionDialog} onClose={() => setActionDialog(null)} />
