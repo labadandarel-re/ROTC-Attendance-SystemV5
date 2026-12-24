@@ -41,7 +41,11 @@ function scanIdentity(cadet) {
 async function recordEvent({ sessionId, cadet, direction, source, user, idempotencyKey = randomUUID(), deviceAt = null, offline = false }) {
   return withTransaction(async tx => {
     const sessionResult = await tx.query(
-      `SELECT id,status,session_date,starts_at,ends_at,attendance_opens_at,attendance_closes_at,grace_minutes
+      `SELECT id,status,session_date,starts_at,ends_at,attendance_opens_at,attendance_closes_at,grace_minutes,
+              (NOW() >= attendance_opens_at AND NOW() <= attendance_closes_at) AS attendance_window_open,
+              TO_CHAR(NOW() AT TIME ZONE 'Asia/Manila','YYYY-MM-DD HH12:MI:SS AM') AS database_now_ph,
+              TO_CHAR(attendance_opens_at AT TIME ZONE 'Asia/Manila','YYYY-MM-DD HH12:MI:SS AM') AS attendance_opens_ph,
+              TO_CHAR(attendance_closes_at AT TIME ZONE 'Asia/Manila','YYYY-MM-DD HH12:MI:SS AM') AS attendance_closes_ph
          FROM training_sessions WHERE id=$1 FOR UPDATE`,
       [sessionId],
     );
@@ -93,7 +97,16 @@ async function recordEvent({ sessionId, cadet, direction, source, user, idempote
     const recordedAt = offline && deviceAt ? new Date(deviceAt) : now;
     const opensAt = new Date(session.attendance_opens_at);
     const closesAt = new Date(session.attendance_closes_at);
-    if (!offline && (now < opensAt || now > closesAt)) throw new ApiError('The attendance window is closed at this time.', 409);
+    // PostgreSQL is authoritative for online attendance. Comparing NOW() with
+    // timestamptz columns avoids Node/runtime timezone and driver parsing drift.
+    if (!offline && !session.attendance_window_open) {
+      throw new ApiError(
+        'The attendance window is closed at this time. ' +
+        'Database time: ' + session.database_now_ph + ' Philippine Time; ' +
+        'configured window: ' + session.attendance_opens_ph + '–' + session.attendance_closes_ph + ' Philippine Time.',
+        409,
+      );
+    }
     if (offline) {
       if (!deviceAt || Number.isNaN(recordedAt.getTime())) throw new ApiError('The offline scan time is invalid.', 400);
       if (recordedAt > new Date(now.getTime() + 2 * 60_000)) throw new ApiError('The device time is ahead of the server. Check the device clock.', 409);
