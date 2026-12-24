@@ -597,14 +597,14 @@ export default function Scanner({ notify, handleError, goto, canManageCadets = f
                 <option value="IN">Record IN</option>
                 <option value="OUT">Record OUT</option>
               </select>
-              <p className="field-help">Select IN when cadets arrive and OUT when they leave. The scanner will not automatically change the direction.</p>
+              <p className="field-help">Each cadet may record one IN and one OUT per session. Select IN for arrival and OUT for departure. Duplicate or out-of-order scans are rejected.</p>
             </div>
 
             {cameraOn ? (
               <div className="camera tac-scanner-frame">
                 <video ref={videoRef} muted playsInline autoPlay />
                 <span className="tac-scanner-laser" aria-hidden="true" />
-                <p className="field-help" style={{ margin: '8px 0' }}>Automatic scanning is active. Keep the selected IN or OUT mode correct. The scanner will not switch direction by itself.</p>
+                <p className="field-help" style={{ margin: '8px 0' }}>Automatic scanning is active. Keep the selected IN or OUT mode correct. Each cadet gets one IN and one OUT per session.</p>
                 <div className="row-actions"><button type="button" className="btn btn-secondary btn-block" onClick={switchCamera}>Switch camera</button><button type="button" className="btn btn-secondary btn-block" onClick={stopCamera}>Stop camera</button></div>
               </div>
             ) : (
