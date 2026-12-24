@@ -87,6 +87,37 @@ export default function CadetPhotoHistory({ cadet, onRestored }) {
     }
   }
 
+  async function downloadCurrentPhoto() {
+    setError('');
+    try {
+      const response = await fetch(apiUrl('cadet-photo.php?id=' + encodeURIComponent(cadet.cadet_id)), {
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+      if (!response.ok) {
+        let detail = '';
+        try { detail = (await response.clone().json())?.message || ''; } catch { /* Report the HTTP status below. */ }
+        throw new Error(detail || 'Could not download the current ID photo (HTTP ' + response.status + ').');
+      }
+      const blob = await response.blob();
+      if (!blob.type.startsWith('image/')) throw new Error('The current ID photo endpoint did not return an image.');
+      const ext = extension(blob.type.split(';')[0].toLowerCase());
+      const sid = String(cadet.student_id || 'CADET').replace(/[^A-Za-z0-9_-]+/g, '_');
+      const name = String([cadet.first_name, cadet.last_name].filter(Boolean).join(' ') || 'UNKNOWN').normalize('NFKD').replace(/[^A-Za-z0-9_-]+/g, '_');
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = objectUrl;
+      anchor.download = 'ROTC-' + sid + '-' + name + '-cadet-' + cadet.cadet_id + '-current.' + ext;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 15000);
+      setMessage('Current ID photo download started.');
+    } catch (reason) {
+      setError(reason.message || 'Could not download the current ID photo.');
+    }
+  }
+
   async function downloadArchive() {
     setError('');
     try {
@@ -124,11 +155,16 @@ export default function CadetPhotoHistory({ cadet, onRestored }) {
       <div className="cadet-photo-history-head">
         <div>
           <h3 id="cadet-photo-history-title">Saved photo history</h3>
-          <p>Each version is labeled with this cadet’s Student ID and full name. Older photos remain available after a replacement.</p>
+          <p>Each version is labeled with this cadet’s Student ID and full name. Download the current photo or export all current and archived cadet photos in one ZIP file.</p>
         </div>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={downloadArchive} disabled={!photos.length || loading}>
-          <Icon name="download" size={15} />Download all photos
-        </button>
+        <div className="cadet-photo-history-head-actions">
+          {cadet.photo_path && <button type="button" className="btn btn-quiet btn-sm" onClick={downloadCurrentPhoto} disabled={loading}>
+            <Icon name="download" size={15} />Download current photo
+          </button>}
+          <button type="button" className="btn btn-secondary btn-sm" onClick={downloadArchive} disabled={loading}>
+            <Icon name="download" size={15} />Download all photos
+          </button>
+        </div>
       </div>
       {loading && <p className="field-help" role="status">Loading saved photo versions…</p>}
       {error && <p className="id-photo-feedback is-error" role="alert">{error}</p>}
