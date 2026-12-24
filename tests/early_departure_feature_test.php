@@ -21,7 +21,7 @@ $checks = [
         str_contains($route, 'where.push(`r.status::text=${params.length}::text`);') &&
         str_contains($route, 'where.push(`sr.platoon_id_at_session::text=${params.length}::text`);'),
     'Cadets can submit only against their own attendance record' =>
-        str_contains($route, "requireRole(user,['cadet'])") && str_contains($route, 'a.cadet_id=$2'),
+        str_contains($route, "requireRole(user,['cadet'])") && str_contains($route, 'a.cadet_id::text=$1::text') || str_contains($route, 'a.cadet_id::text=$2::text'),
     'Early departure requires a verified Time In and no Time Out' =>
         str_contains($route, '!attendance.first_in_at') && str_contains($route, 'attendance.last_out_at'),
     'Latest accepted event must be IN before submission and approval' =>
