@@ -55,13 +55,18 @@ export async function handleMy(req,res,url,user,body) {
             s.attendance_opens_at AS attendance_open_time,s.attendance_closes_at AS attendance_close_time,
             s.grace_minutes,p.name AS platoon_name_at_session,a.status,
             COALESCE(a.first_in_at,a.last_out_at) AS time_recorded,a.first_in_at,a.last_out_at,
-            (SELECT MAX(e.occurred_at) FROM attendance_events e WHERE e.session_id=s.id AND e.cadet_id=$1 AND e.event_type='IN') AS last_in_at,
+            early_departure.status AS early_departure_status,
+            (SELECT MAX(e.occurred_at) FROM attendance_events e WHERE e.session_id=s.id AND e.cadet_id=$1 AND e.event_type='IN' AND e.outcome='accepted') AS last_in_at,
             (SELECT MAX(e.occurred_at) FROM attendance_events e WHERE e.session_id=s.id AND e.cadet_id=$1 AND e.event_type='OUT') AS last_out_event_at,
             (SELECT COUNT(*)::int FROM attendance_events e WHERE e.session_id=s.id AND e.cadet_id=$1) AS event_count
        FROM training_sessions s
        JOIN session_roster sr ON sr.session_id=s.id AND sr.cadet_id=$1 AND sr.eligibility='eligible'
        LEFT JOIN platoons p ON p.id=sr.platoon_id_at_session
        LEFT JOIN attendance a ON a.session_id=s.id AND a.cadet_id=$1
+       LEFT JOIN LATERAL (
+         SELECT r.status FROM attendance_early_departure_requests r
+          WHERE r.attendance_id=a.id ORDER BY r.created_at DESC,r.id DESC LIMIT 1
+       ) early_departure ON TRUE
       WHERE s.status<>'cancelled'
       ORDER BY s.session_date DESC,s.starts_at DESC`,
     [cadetId],
@@ -69,6 +74,7 @@ export async function handleMy(req,res,url,user,body) {
     ...row,
     session_status:row.session_status==='closed'?'Closed':row.session_status==='open'?'Open':row.session_status==='cancelled'?'Cancelled':'Scheduled',
     status:row.status ? String(row.status).charAt(0).toUpperCase()+String(row.status).slice(1) : null,
+    early_departure_status:row.early_departure_status ? String(row.early_departure_status).charAt(0).toUpperCase()+String(row.early_departure_status).slice(1) : null,
     last_out_at:row.last_out_event_at || row.last_out_at,
   })).map(({last_out_event_at,...row})=>row);
 
