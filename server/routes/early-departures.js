@@ -31,7 +31,7 @@ export async function handleEarlyDepartures(req, res, url, user, body) {
     "SELECT to_regclass('attendance_early_departure_requests') AS table_name",
   );
   if (!storage.rows[0]?.table_name) {
-    throw new ApiError('Early-departure explanations are not enabled in this environment yet. The required database setup is pending.',503);
+    throw new ApiError('Early-departure explanations are not enabled in this environment yet. The required database setup is pending.',409);
   }
 
   if (method === 'GET') {
