@@ -30,7 +30,8 @@ export function decodeCadetPhoto(dataUrl) {
 export async function saveCadetPhoto(tx,cadetId,dataUrl) {
   if(!dataUrl)return null;
   const {bytes,contentType}=decodeCadetPhoto(dataUrl);
-  // Existing AFTER INSERT/UPDATE trigger preserves the current image in history before replacement.
+  const previous=await tx.query('SELECT cadet_id FROM cadet_photos WHERE cadet_id=$1 FOR UPDATE',[cadetId]);
+  // The staging AFTER UPDATE trigger archives OLD and NEW bytes inside this same transaction.
   await tx.query(
     `INSERT INTO cadet_photos(cadet_id,content_type,image_data,byte_size,updated_at)
      VALUES($1,$2,$3,$4,NOW())
@@ -41,7 +42,7 @@ export async function saveCadetPhoto(tx,cadetId,dataUrl) {
   const photoPath='cadet-photo.php?id='+Number(cadetId);
   // Update the cadet pointer only after the new photo row has been written successfully.
   await tx.query('UPDATE cadets SET photo_path=$1,updated_at=NOW() WHERE id=$2',[photoPath,cadetId]);
-  return {photoPath,archivedCurrent:true};
+  return {photoPath,archivedCurrent:Boolean(previous.rows[0])};
 }
 
 function crc32(buffer) {
@@ -143,7 +144,9 @@ export async function handlePhotos(req,res,url,user,body) {
         if(!version||!ALLOWED.has(version.content_type))throw new ApiError('The selected photo version was not found.',404);
         const bytes=Buffer.isBuffer(version.image_data)?version.image_data:Buffer.from(version.image_data);
         if(!bytes.length||bytes.length!==Number(version.byte_size)||bytes.length>MAX_PHOTO_BYTES)throw new ApiError('The saved photo version failed its integrity check.',415);
-        // The existing photo-history trigger archives the current version before the row is replaced.
+        const current=await tx.query('SELECT cadet_id FROM cadet_photos WHERE cadet_id=$1 FOR UPDATE',[cadetId]);
+        const archivedCurrent=Boolean(current.rows[0]);
+        // The staging photo-history trigger archives OLD and NEW image bytes atomically during replacement.
         await tx.query(
           'INSERT INTO cadet_photos(cadet_id,content_type,image_data,byte_size,updated_at) VALUES($1,$2,$3,$4,NOW()) ON CONFLICT(cadet_id) DO UPDATE SET content_type=EXCLUDED.content_type,image_data=EXCLUDED.image_data,byte_size=EXCLUDED.byte_size,updated_at=NOW()',
           [cadetId,version.content_type,bytes,bytes.length],
@@ -152,7 +155,7 @@ export async function handlePhotos(req,res,url,user,body) {
         await tx.query('UPDATE cadets SET photo_path=$1,updated_at=NOW() WHERE id=$2',[path,cadetId]);
         return {path,archivedCurrent,studentId:cadet.cadet_number,name:[cadet.first_name,cadet.middle_name,cadet.last_name].filter(Boolean).join(' ')};
       });
-      await auditEvent(req,user,'cadet_photo_restored','cadet',cadetId,{version_id:versionId,archived_current:true,student_id:restored.studentId});
+      await auditEvent(req,user,'cadet_photo_restored','cadet',cadetId,{version_id:versionId,archived_current:restored.archivedCurrent,student_id:restored.studentId});
       return {
         success:true,
         file_verified:true,
