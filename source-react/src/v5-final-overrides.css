@@ -11,7 +11,7 @@ html[data-theme='dark'] .shell.tac .nav-item[aria-current='page'] span { color:#
 html[data-theme='dark'] .shell.tac .nav-item[aria-current='page'] svg { color:var(--v5-green-dark) !important; }
 
 /* Remove colored vertical accents from cards and notices while keeping normal outlines. */
-.announcement-card.is-unread,.announcement-preview.is-unread,.dashboard-announcement,.attendance-window,.scan-verification-guidance { border-left:0 !important; border-inline-start:0 !important; }
+.announcement-card.is-unread,.announcement-preview.is-unread,.dashboard-announcement,.dashboard-welcome,.attendance-window,.scan-verification-guidance { border-left:0 !important; border-inline-start:0 !important; }
 .shell.tac .nav-item[aria-current='page'] { border-left:0 !important; border-inline-start:0 !important; }
 
 /* Green palette with accessible contrast in both themes. */
@@ -44,6 +44,7 @@ html[data-theme='light'] .shell.tac .btn-primary { color:#ffffff; background:#14
 }
 @media (max-width:640px) {
   .shell.tac .page-head h1 { font-size:23px !important; line-height:1.22 !important; }
+  .shell.tac .field > label,.shell.tac label { font-size:13px; line-height:1.35; }
   .shell.tac .page-head p { font-size:14px; line-height:1.45; }
   .shell.tac .panel-head h2,.shell.tac .title-2 { font-size:17px; line-height:1.3; }
   .shell.tac .title-3 { font-size:16px; line-height:1.35; }
