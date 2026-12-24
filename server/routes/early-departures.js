@@ -27,6 +27,12 @@ async function currentAttendanceEvent(tx, sessionId, cadetId) {
 export async function handleEarlyDepartures(req, res, url, user, body) {
   const method = req.method || 'GET';
   const requestId = url.searchParams.get('id') ? safeInteger(url.searchParams.get('id'),'early-departure request ID') : null;
+  const storage = await query(
+    "SELECT to_regclass('attendance_early_departure_requests') AS table_name",
+  );
+  if (!storage.rows[0]?.table_name) {
+    throw new ApiError('Early-departure explanations are not enabled in this environment yet. The required database setup is pending.',503);
+  }
 
   if (method === 'GET') {
     requireRole(user,['admin','attendance_officer','cadet']);
