@@ -98,3 +98,22 @@ html[data-theme='dark'] .shell.tac .btn-primary { color:#06190e !important; back
 html[data-theme='light'] .shell.tac .btn-primary { color:#fff !important; background:#14532d !important; border-color:#14532d !important; }
 html[data-theme='dark'] .shell.tac :is(.tag-present,.status-present,.text-success,.is-success) { color:#b8ffd1; }
 html[data-theme='light'] .shell.tac :is(.tag-present,.status-present,.text-success,.is-success) { color:#14532d; }
+
+
+/* ID card typography: stencil display face for identity and section headings only.
+   Preserve card dimensions, QR/photo sizing, field spacing, and readable contact details. */
+@import url('https://fonts.googleapis.com/css2?family=Stardos+Stencil:wght@400;700&family=Roboto+Condensed:wght@400;500;600;700;800&display=swap');
+.shell.tac .id-preview-card :is(h1,h2,h3,.id-card-name,.id-preview-name,.cadet-name,[data-card-name]) {
+  font-family:'Stardos Stencil','Arial Narrow',sans-serif !important;
+  font-weight:700 !important;
+  letter-spacing:.025em;
+  font-synthesis:none;
+}
+.shell.tac .id-preview-card :is(.id-card-label,.id-preview-label,[data-card-label]) {
+  font-family:'Stardos Stencil','Arial Narrow',sans-serif !important;
+  font-weight:700 !important;
+  letter-spacing:.035em;
+}
+.shell.tac .id-preview-card :is(p,small,li,.contact-details,.id-card-contact) {
+  font-family:'Roboto Condensed','Arial Narrow',sans-serif;
+}
