@@ -45,10 +45,10 @@ async function readPublicActiveCount(res) {
   }
   activeCountCache.lastQueryAt = now;
   const result = await query(
-    \`SELECT COUNT(DISTINCT s.user_id)::int AS active_count
+    `SELECT COUNT(DISTINCT s.user_id)::int AS active_count
        FROM user_sessions s JOIN users u ON u.id=s.user_id
       WHERE s.expires_at>NOW() AND s.last_seen_at>=NOW()-INTERVAL '5 minutes'
-        AND u.is_active=TRUE\`,
+        AND u.is_active=TRUE`,
   );
   const count = Math.max(0, Number(result.rows[0]?.active_count || 0));
   activeCountCache = { value:count, expiresAt:now+15000, lastQueryAt:now };
