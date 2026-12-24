@@ -4,10 +4,10 @@ require __DIR__ . '/../rotc/api/attendance-flow.php';
 $cases = [
     [null, 'AUTO', 'IN'],
     ['IN', 'AUTO', 'OUT'],
-    ['OUT', 'AUTO', 'IN'],
     [null, 'IN', 'IN'],
-    ['OUT', 'IN', 'IN'],
     ['IN', 'OUT', 'OUT'],
+    ['OUT', 'AUTO', null],
+    ['OUT', 'IN', null],
     ['OUT', 'OUT', null],
     [null, 'OUT', null],
     ['IN', 'IN', null],
@@ -30,4 +30,4 @@ foreach ($cases as [$last, $requested, $expected]) {
     }
 }
 
-echo "Attendance sequence tests passed (IN -> OUT -> IN -> OUT, invalid transitions rejected).\n";
+echo "Attendance sequence tests passed (exactly one IN followed by one OUT; every further scan is rejected).\n";
