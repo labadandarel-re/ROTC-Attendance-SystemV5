@@ -117,3 +117,89 @@ html[data-theme='light'] .shell.tac :is(.tag-present,.status-present,.text-succe
 .shell.tac .id-preview-card :is(p,small,li,.contact-details,.id-card-contact) {
   font-family:'Roboto Condensed','Arial Narrow',sans-serif;
 }
+
+
+/* Cadet announcements: Normal has no badge; Urgent is an obvious red alert. */
+.shell.tac .announcement-card.is-urgent,
+.shell.tac .announcement-preview.is-urgent {
+  border-color: var(--absent) !important;
+  background: var(--absent-soft) !important;
+}
+.shell.tac .announcement-card.is-urgent > strong,
+.shell.tac .announcement-preview.is-urgent .announcement-preview-content > strong {
+  color: var(--ink);
+}
+.shell.tac .announcement-card.is-urgent .priority-urgent,
+.shell.tac .announcement-preview.is-urgent .priority-urgent,
+.shell.tac .announcement-urgent-modal .priority-urgent {
+  color: #fff;
+  border-color: #a4161a;
+  background: #a4161a;
+}
+html[data-theme='dark'] .shell.tac .announcement-card.is-urgent,
+html[data-theme='dark'] .shell.tac .announcement-preview.is-urgent {
+  border-color: #ee9893 !important;
+  background: #3b2423 !important;
+}
+html[data-theme='dark'] .shell.tac .announcement-card.is-urgent .priority-urgent,
+html[data-theme='dark'] .shell.tac .announcement-preview.is-urgent .priority-urgent,
+html[data-theme='dark'] .shell.tac .announcement-urgent-modal .priority-urgent {
+  color: #201010;
+  border-color: #ee9893;
+  background: #ee9893;
+}
+.announcement-meta > [aria-hidden='true'] { min-width: 1px; min-height: 17px; }
+
+/* Cadet dashboard attendance progress. */
+.cadet-attendance-progress .panel-head { align-items: flex-start; }
+.attendance-progress-grid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 12px;
+}
+.attendance-progress-grid > div {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 7px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--soft);
+}
+.attendance-progress-grid strong {
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.early-departure-time-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 14px;
+}
+.early-departure-time-summary strong { color: var(--brand); }
+.early-departure-review-modal { width: min(680px, calc(100vw - 24px)); }
+.early-departure-review-modal .announcement-message { overflow-wrap: anywhere; }
+.tac-early-departure .table-wrap td { overflow-wrap: anywhere; }
+.tac-early-departure .field-help { max-width: 72ch; }
+.tac-early-departure .toolbar { flex-wrap: wrap; }
+.tac-early-departure .toolbar select { min-width: 160px; }
+.tac-early-departure .page-actions { flex-wrap: wrap; }
+.early-status-pending { color: var(--late); }
+.early-status-approved { color: var(--present); }
+.early-status-rejected { color: var(--absent); }
+
+@media (max-width: 640px) {
+  .attendance-progress-grid { grid-template-columns: minmax(0,1fr); }
+  .early-departure-review-modal { width: 100%; max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y: auto; }
+  .tac-early-departure .table-wrap { margin-inline: -2px; }
+  .tac-early-departure .page-actions .btn { flex: 1 1 100%; }
+}
