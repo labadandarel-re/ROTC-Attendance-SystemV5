@@ -1,26 +1,34 @@
+@font-face {
+  font-family: 'ADSSU Stencil';
+  src: url('./assets/fonts/StardosStencil-Regular.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
 /* Physical ADSSU ROTC ID card artwork.
    These rules mirror the printed card (6.18 cm x 12.01 cm per side) and are kept
    separate from the application theme so interface changes never alter the card. */
 .id-preview-card { width: 185px; height: 360px; overflow: hidden; padding: 10px; border: 2px solid #b18a3c; border-radius: 9px; color: #17251c; background: #fff; box-shadow: 0 4px 14px rgba(0,0,0,.12); }
 .id-preview-front { display: grid; grid-template-rows: 32px 132px 1fr 78px 12px; justify-items: center; gap: 4px; }
 .id-preview-head { display: grid; width: 100%; align-content: center; justify-items: center; padding: 3px 2px; color: #fff; background: #203d2b; text-align: center; }
-.id-preview-head strong { font-family: 'Black Ops One', 'Stencil', 'Stencil Std', Impact, sans-serif; font-size: 7.5px; line-height: 1.2; font-weight: 400; letter-spacing: .2px; }
+.id-preview-head strong { font-family: 'ADSSU Stencil', Georgia, serif; font-size: 7.5px; line-height: 1.2; font-weight: 400; letter-spacing: .2px; }
 .id-preview-head span { margin-top: 3px; color: #e6d6a9; font-size: 7px; font-weight: 700; }
 .id-preview-photo { width: 132px; height: 132px; overflow: hidden; display: grid; place-items: center; border: 2px solid #d5c18f; color: #6c7568; background: #edf0e9; font-size: 8px; text-align: center; }
 .id-preview-photo img { width: 100%; height: 100%; object-fit: cover; }
 .id-preview-name { align-self: center; display: grid; gap: 3px; width: 100%; text-align: center; overflow-wrap: anywhere; }
-.id-preview-name strong { font-family: 'Black Ops One', 'Stencil', 'Stencil Std', Impact, sans-serif; font-size: 9px; line-height: 1.2; font-weight: 400; }
-.id-preview-name span { color: #314d37; font-family: 'Black Ops One', 'Stencil', 'Stencil Std', Impact, sans-serif; font-size: 8px; font-weight: 400; letter-spacing: .25px; }
+.id-preview-name strong { font-family: 'ADSSU Stencil', Georgia, serif; font-size: 9px; line-height: 1.2; font-weight: 400; }
+.id-preview-name span { color: #314d37; font-family: 'ADSSU Stencil', Georgia, serif; font-size: 8px; font-weight: 400; letter-spacing: .25px; }
 .id-preview-name small { color: #586659; font-size: 8px; }
 .id-preview-qr { width: 78px; height: 78px; padding: 3px; border: 1px solid #d8ded6; background: #fff; }
 .id-preview-qr svg { width: 100%; height: 100%; }
-.id-preview-footer { align-self: center; color: #59665a; font-family: 'Black Ops One', 'Stencil', 'Stencil Std', Impact, sans-serif; font-size: 5.6px; font-weight: 400; letter-spacing: .45px; text-align: center; }
+.id-preview-footer { align-self: center; color: #59665a; font-family: 'ADSSU Stencil', Georgia, serif; font-size: 5.6px; font-weight: 400; letter-spacing: .45px; text-align: center; }
 .id-preview-back { display: flex; flex-direction: column; gap: 7px; padding: 12px 10px; }
 .id-preview-back-head { display: flex; min-height: 48px; align-items: center; gap: 8px; border-bottom: 1px solid #b18a3c; padding-bottom: 5px; }
 .id-preview-back-head img { width: 38px; height: 38px; object-fit: contain; }
-.id-preview-back-head strong { color: #203d2b; font-family: 'Black Ops One', 'Stencil', 'Stencil Std', Impact, sans-serif; font-size: 10px; font-weight: 400; }
+.id-preview-back-head strong { color: #203d2b; font-family: 'ADSSU Stencil', Georgia, serif; font-size: 10px; font-weight: 400; }
 .id-preview-back-head small { display: block; margin-top: 2px; color: #667266; font-size: 8px; }
-.id-preview-lost-title { padding: 6px 3px; color: #fff; background: #203d2b; font-family: 'Black Ops One', 'Stencil', 'Stencil Std', Impact, sans-serif; font-size: 8.5px; font-weight: 400; letter-spacing: .4px; text-align: center; }
+.id-preview-lost-title { padding: 6px 3px; color: #fff; background: #203d2b; font-family: 'ADSSU Stencil', Georgia, serif; font-size: 8.5px; font-weight: 400; letter-spacing: .4px; text-align: center; }
 .id-preview-detail { min-height: 35px; overflow: hidden; padding: 4px 5px; border: 1px solid #cbd3ca; background: #fbfcfa; }
 .id-preview-detail span { display: block; color: #607061; font-size: 7px; font-weight: 800; text-transform: uppercase; }
 .id-preview-detail strong { display: block; margin-top: 3px; color: #17251c; font-size: 8px; line-height: 1.2; font-weight: 650; overflow-wrap: anywhere; }
@@ -36,7 +44,7 @@
 .id-preview-head { display: flex; min-width: 0; align-items: center; justify-content: center; gap: 8px; padding: 4px 6px; border-radius: 3px; color: #fff; background: #203d2b; text-align: left; }
 .id-preview-head img { width: 27px; height: 27px; flex: 0 0 27px; object-fit: contain; }
 .id-preview-head div { min-width: 0; }
-.id-preview-head strong { display: block; color: #fff; font-family: 'Black Ops One', 'Stencil', 'Stencil Std', Impact, sans-serif; font-size: 8px; line-height: 1.15; }
+.id-preview-head strong { display: block; color: #fff; font-family: 'ADSSU Stencil', Georgia, serif; font-size: 8px; line-height: 1.15; }
 .id-preview-head span { display: block; margin-top: 3px; color: #e6d6a9; font-size: 5.3px; font-weight: 750; line-height: 1.2; }
 .id-preview-photo { width: min(100%, 145px); height: 145px; border: 2px solid #d5c18f; }
 .id-preview-photo > span { display: grid; justify-items: center; gap: 6px; color: #687467; font-size: 8px; font-weight: 750; letter-spacing: .04em; }

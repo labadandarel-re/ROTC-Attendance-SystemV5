@@ -6,6 +6,7 @@ import { normalizeFacebookUrl } from '../facebookProfile.js';
 import Icon from './Icon.jsx';
 import ActionDialog from './ActionDialog.jsx';
 import CadetPhotoHistory from './CadetPhotoHistory.jsx';
+import idStencilFontUrl from '../assets/fonts/StardosStencil-Regular.ttf?url';
 
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -139,6 +140,12 @@ function makePrintDocument(cadet) {
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ROTC ID - ${studentId}</title>
 <style>
+  @font-face {
+    font-family: 'ADSSU Stencil';
+    src: url('${idStencilFontUrl}') format('truetype');
+    font-style: normal;
+    font-weight: 400;
+  }
   @page { size: 61.8mm 120.1mm; margin: 0; }
   * { box-sizing: border-box; }
   html, body { width: 61.8mm; margin: 0; padding: 0; color: #17251c; background: #fff; font-family: Arial, Helvetica, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -148,25 +155,25 @@ function makePrintDocument(cadet) {
   .front-head { display: flex; width: 100%; min-width: 0; align-items: center; justify-content: center; gap: 2mm; padding: 1mm; color: #fff; background: #203d2b; text-align: left; }
   .front-head img { width: 8mm; height: 8mm; flex: 0 0 8mm; object-fit: contain; }
   .front-head-copy { min-width: 0; }
-  .front-head strong { display: block; font-family: 'Black Ops One', 'Stencil', 'Stencil Std', Impact, sans-serif; font-size: 7.4pt; line-height: 1.15; letter-spacing: .2px; }
+  .front-head strong { display: block; font-family: 'ADSSU Stencil', Georgia, serif; font-size: 7.4pt; line-height: 1.15; letter-spacing: .2px; }
   .front-head span { display: block; margin-top: .8mm; color: #e6d6a9; font-size: 5.8pt; font-weight: 700; letter-spacing: .25px; }
   .photo-frame { width: 44mm; height: 44mm; overflow: hidden; border: .7mm solid #d5c18f; background: #edf0e9; }
   .photo-frame img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .identity { width: 100%; min-width: 0; min-height: 18mm; align-self: center; text-align: center; overflow-wrap: anywhere; }
   .identity .identity-label { display: block; color: #667266; font-size: 5.3pt; font-weight: 800; letter-spacing: .55px; }
-  .identity .name { margin-top: .5mm; font-family: 'Black Ops One', 'Stencil', 'Stencil Std', Impact, sans-serif; font-size: 9.2pt; line-height: 1.15; letter-spacing: .15px; font-weight: 400; text-transform: uppercase; overflow-wrap: anywhere; }
-  .identity .student-id { margin-top: 1mm; color: #314d37; font-family: 'Black Ops One', 'Stencil', 'Stencil Std', Impact, sans-serif; font-size: 7.8pt; font-weight: 400; letter-spacing: .45px; overflow-wrap: anywhere; }
+  .identity .name { margin-top: .5mm; font-family: 'ADSSU Stencil', Georgia, serif; font-size: 9.2pt; line-height: 1.15; letter-spacing: .15px; font-weight: 400; text-transform: uppercase; overflow-wrap: anywhere; }
+  .identity .student-id { margin-top: 1mm; color: #314d37; font-family: 'ADSSU Stencil', Georgia, serif; font-size: 7.8pt; font-weight: 400; letter-spacing: .45px; overflow-wrap: anywhere; }
   .identity .course { margin-top: .7mm; color: #586659; font-size: 6.8pt; }
   .qr-wrap { width: 25mm; height: 29mm; padding: .6mm; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5mm; justify-self: center; align-self: center; background: #fff; border: .4mm solid #d8ded6; }
   .qr-wrap svg { display: block; width: 20mm; height: 20mm; flex: 0 0 20mm; }
   .qr-label { max-width: 100%; color: #314d37; font-size: 4.1pt; line-height: 1.05; font-weight: 700; text-align: center; overflow-wrap: anywhere; }
-  .front-foot { color: #59665a; font-family: 'Black Ops One', 'Stencil', 'Stencil Std', Impact, sans-serif; font-size: 6pt; font-weight: 400; letter-spacing: .4px; text-align: center; }
+  .front-foot { color: #59665a; font-family: 'ADSSU Stencil', Georgia, serif; font-size: 6pt; font-weight: 400; letter-spacing: .4px; text-align: center; }
   .back { padding: 4mm 3.2mm; display: flex; flex-direction: column; }
   .back-head { display: flex; min-height: 18mm; align-items: center; gap: 3mm; border-bottom: .5mm solid #b18a3c; padding-bottom: 2mm; }
   .back-head img { width: 14mm; height: 14mm; object-fit: contain; }
-  .back-head strong { display: block; color: #203d2b; font-family: 'Black Ops One', 'Stencil', 'Stencil Std', Impact, sans-serif; font-size: 9.5pt; line-height: 1.2; font-weight: 400; }
+  .back-head strong { display: block; color: #203d2b; font-family: 'ADSSU Stencil', Georgia, serif; font-size: 9.5pt; line-height: 1.2; font-weight: 400; }
   .back-head span { display: block; margin-top: 1mm; color: #667266; font-size: 7pt; }
-  .lost-title { margin: 3mm 0 2mm; padding: 2.2mm 1.5mm; color: #fff; background: #203d2b; font-family: 'Black Ops One', 'Stencil', 'Stencil Std', Impact, sans-serif; font-size: 8pt; font-weight: 400; letter-spacing: .5px; text-align: center; }
+  .lost-title { margin: 3mm 0 2mm; padding: 2.2mm 1.5mm; color: #fff; background: #203d2b; font-family: 'ADSSU Stencil', Georgia, serif; font-size: 8pt; font-weight: 400; letter-spacing: .5px; text-align: center; }
   .lost-note { margin: 0 0 2.4mm; color: #667266; font-size: 6.5pt; line-height: 1.3; }
   .details { display: grid; gap: 2mm; }
   .detail-row { min-width: 0; min-height: 11mm; padding: 1.5mm 2mm; border: .35mm solid #cbd3ca; background: #fbfcfa; overflow-wrap: anywhere; }
@@ -421,17 +428,19 @@ export default function IDCardModal({ cadet, onClose, onCadetUpdated, adminMode 
     }
     try {
       const { photoUrl: finalPhotoUrl, logoUrl: finalLogoUrl } = getUrls(currentCadet);
-      const [photoDataUri, logoDataUri, attendanceQrData, facebookQrData] = await Promise.all([
+      const [photoDataUri, logoDataUri, attendanceQrData, facebookQrData, stencilFontData] = await Promise.all([
         imageUrlToDataUri(finalPhotoUrl),
         imageUrlToDataUri(finalLogoUrl),
         svgToPngDataUri(qrMarkup(currentCadet.qr_code)),
         normalizeFacebookUrl(currentCadet.facebook) ? svgToPngDataUri(qrMarkup(normalizeFacebookUrl(currentCadet.facebook))) : Promise.resolve(''),
+        imageUrlToDataUri(idStencilFontUrl),
       ]);
       const facebookUrl = normalizeFacebookUrl(currentCadet.facebook);
       const safeId = String(currentCadet.student_id || 'CADET').replace(/[^A-Za-z0-9_-]+/g, '_');
       const fullNameText = escapeHtml(`${currentCadet.first_name || ''} ${currentCadet.last_name || ''}`.trim());
       const cell = (content, style = '') => `<td style="${style}">${content}</td>`;
       const style = `
+        @font-face { font-family:'ADSSU Stencil'; src:url('${stencilFontData}') format('truetype'); font-style:normal; font-weight:400; }
         @page Section1 { size:6.18cm 12.01cm; margin:0cm; }
         div.Section1 { page:Section1; }
         body { margin:0; padding:0; font-family:Arial,Helvetica,sans-serif; color:#17251c; }
@@ -441,8 +450,8 @@ export default function IDCardModal({ cadet, onClose, onCadetUpdated, adminMode 
         .gold { color:#e6d6a9; font-size:7pt; }
         .photo { width:4.4cm; height:4.4cm; object-fit:cover; border:0.7mm solid #d5c18f; }
         .seal { width:1.4cm; height:1.4cm; object-fit:contain; }
-        .name { font-weight:bold; font-size:11pt; text-transform:uppercase; }
-        .student { color:#314d37; font-weight:bold; font-size:9pt; }
+        .name { font-family:'ADSSU Stencil',Georgia,serif; font-weight:400; font-size:11pt; text-transform:uppercase; }
+        .student { font-family:'ADSSU Stencil',Georgia,serif; color:#314d37; font-weight:400; font-size:9pt; }
         .id-label { display:block; color:#667266; font-size:6pt; font-weight:bold; letter-spacing:.4pt; }
         .front-seal { width:.72cm; height:.72cm; object-fit:contain; vertical-align:middle; margin-right:1.5mm; }
         .small { font-size:7pt; color:#586659; }
