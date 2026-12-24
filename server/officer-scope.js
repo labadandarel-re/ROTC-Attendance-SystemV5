@@ -3,8 +3,8 @@ function deny(message) { const error = new Error(message); error.status = 403; r
 export function requireOfficerPlatoon(user) {
   if (user?.role !== 'attendance_officer') return null;
   const platoonId = Number(user.platoon_id);
-  if (!Number.isSafeInteger(platoonId) || platoonId <= 0) {
-    throw deny('Pending platoon assignment. Contact Admin / S1 Personnel before using attendance scanning.');
+  if (!Number.isSafeInteger(platoonId) || platoonId <= 0 || user?.platoon_is_active === false) {
+    throw deny('Pending or inactive platoon assignment. Contact Admin / S1 Personnel before using attendance scanning.');
   }
   return platoonId;
 }
