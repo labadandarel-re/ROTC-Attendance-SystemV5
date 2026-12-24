@@ -215,7 +215,7 @@ export function buildIdCardDocx({ cadet, photoDataUri, logoDataUri, attendanceQr
     row(paragraph(drawing('rIdAttendanceQr', 2.05, 2.05, 'Permanent attendance QR code', 3), { align: 'center', after: 20 }) +
       paragraph(run(qrCaption, { size: 9, color: '314D37', bold: true })), 1800, { margins: { top: 20, bottom: 20, start: 50, end: 50 } }),
     row(paragraph(run('ADSSU ROTC UNIT · OFFICIAL CADET ID', { font: 'Stardos Stencil', size: 11, color: '59665A' })), 300, { margins: { top: 0, bottom: 0, start: 50, end: 50 } }),
-    row(paragraph(''), 509, { margins: { top: 0, bottom: 0, start: 0, end: 0 } }),
+    row(paragraph(''), 209, { margins: { top: 0, bottom: 0, start: 0, end: 0 } }),
   ];
 
   const backRows = [
