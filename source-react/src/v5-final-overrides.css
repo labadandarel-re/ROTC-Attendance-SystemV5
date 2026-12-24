@@ -81,3 +81,20 @@ html[data-theme='light'] .shell.tac .btn-primary { color:#ffffff; background:#14
 .shell.tac .id-card-modal { min-height:0; max-height:calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-x:hidden !important; overflow-y:auto !important; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; touch-action:pan-y; }
 @media (max-width:640px) { .shell.tac .id-card-modal { width:100%; max-width:100%; margin:0 auto; padding:14px; } .shell.tac .id-card-preview-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; } .shell.tac .id-card-preview-side { min-width:0; } }
 @media (max-width:380px) { .shell.tac .id-card-preview-grid { grid-template-columns:minmax(0,1fr); } .shell.tac .id-preview-card { margin-inline:auto; } }
+
+/* Additional removal of colored left-edge strips across notices, cards, and scan state. */
+.shell.tac :is(.announcement-card,.announcement-preview,.dashboard-announcement,.scan-verification-guidance,.attendance-window) { border-left:0 !important; border-inline-start:0 !important; }
+.shell.tac :is(.dashboard-announcement,.announcement-card,.announcement-preview) { border-color:var(--line) !important; }
+.shell.tac .attendance-window { border:1px solid var(--line) !important; }
+.shell.tac .attendance-window-closed,.shell.tac .attendance-window-upcoming,.shell.tac .attendance-window-open { border-left:0 !important; border-inline-start:0 !important; }
+.shell.tac.is-officer .sidebar { border-inline-end-color:var(--side-line) !important; }
+.shell.tac .sidebar { border-right-color:var(--side-line) !important; }
+
+/* Green active, focus, and primary states with AA-compliant foreground contrast. */
+html[data-theme='light'] .shell.tac :is(.nav-item[aria-current='page'],.btn-primary,.mobile-dock-item[aria-current='page']) { color:#14532d; }
+html[data-theme='dark'] .shell.tac :is(.nav-item[aria-current='page'],.btn-primary,.mobile-dock-item[aria-current='page']) { color:#effff5; }
+html[data-theme='dark'] .shell.tac .nav-item[aria-current='page'] svg { color:#39ff88 !important; }
+html[data-theme='dark'] .shell.tac .btn-primary { color:#06190e !important; background:#39ff88 !important; border-color:#39ff88 !important; }
+html[data-theme='light'] .shell.tac .btn-primary { color:#fff !important; background:#14532d !important; border-color:#14532d !important; }
+html[data-theme='dark'] .shell.tac :is(.tag-present,.status-present,.text-success,.is-success) { color:#b8ffd1; }
+html[data-theme='light'] .shell.tac :is(.tag-present,.status-present,.text-success,.is-success) { color:#14532d; }
