@@ -136,7 +136,7 @@ export async function handleAnnouncements(req, res, url, user, body) {
   if (method === 'POST' && action === 'archive') {
     if (!id) fail('Missing announcement ID.');
     const result = await query(
-      'UPDATE announcements SET expires_at=NOW(),updated_at=NOW() WHERE id=$1 AND (expires_at IS NULL OR expires_at>NOW()) RETURNING id',
+      'UPDATE announcements SET expires_at=GREATEST(NOW(),created_at + INTERVAL '1 second',COALESCE(published_at,created_at) + INTERVAL '1 second'),updated_at=NOW() WHERE id=$1 AND (expires_at IS NULL OR expires_at>NOW()) RETURNING id',
       [id],
     );
     if (!result.rows[0]) throw new ApiError('Announcement not found or already archived.', 404);
