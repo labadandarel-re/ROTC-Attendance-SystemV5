@@ -109,14 +109,15 @@ export async function handleSchedules(req, res, url, user, body) {
               s.grace_minutes,s.location,s.status AS session_status,s.roster_scope,
               COALESCE(ARRAY_AGG(DISTINCT sp.platoon_id) FILTER (WHERE sp.platoon_id IS NOT NULL),'{}') AS platoon_ids,
               COALESCE(STRING_AGG(DISTINCT p.name,', ' ORDER BY p.name),'') AS platoon_names,
-              CASE WHEN COUNT(DISTINCT sp.platoon_id)=0 THEN 'All active cadets'
+              CASE WHEN $1::bigint IS NOT NULL THEN COALESCE(MAX(p.name),'Assigned platoon')
+                   WHEN COUNT(DISTINCT sp.platoon_id)=0 THEN 'All active cadets'
                    ELSE COALESCE(STRING_AGG(DISTINCT p.name,', ' ORDER BY p.name),'') END AS platoon_label,
               COUNT(DISTINCT a.id)::int AS recorded,COUNT(DISTINCT sr.cadet_id) FILTER (WHERE sr.eligibility='eligible')::int AS roster_count,
               TRUE AS roster_is_complete
          FROM training_sessions s
          LEFT JOIN session_roster sr ON sr.session_id=s.id AND ($1::bigint IS NULL OR sr.platoon_id_at_session=$1)
          LEFT JOIN training_session_platoons sp ON sp.session_id=s.id AND ($1::bigint IS NULL OR sp.platoon_id=$1)
-                  LEFT JOIN platoons p ON p.id=sp.platoon_id
+                  LEFT JOIN platoons p ON p.id=COALESCE(sp.platoon_id,sr.platoon_id_at_session)
          LEFT JOIN attendance a ON a.session_id=s.id AND a.cadet_id=sr.cadet_id
         ${where}
         GROUP BY s.id
