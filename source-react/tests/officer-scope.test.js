@@ -10,6 +10,10 @@ test('unmatched officer is denied every attendance endpoint',()=>{
   assert.throws(()=>authorizeOfficerEndpoint({...officer,platoon_id:null},{method:'GET',path:'schedules.php',action:''}),(error)=>error.status===403);
 });
 
+test('inactive platoon assignment is blocked',()=>{
+  assert.throws(()=>requireOfficerPlatoon({...officer,platoon_is_active:false}),(error)=>error.status===403&&/inactive platoon assignment/i.test(error.message));
+});
+
 test('unmatched officer can still reach account security and logout',()=>{
   assert.doesNotThrow(()=>authorizeOfficerEndpoint({...officer,platoon_id:null},{method:'POST',path:'auth.php',action:'logout'}));
   assert.doesNotThrow(()=>authorizeOfficerEndpoint({...officer,platoon_id:null},{method:'GET',path:'auth.php',action:'me'}));
