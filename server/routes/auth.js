@@ -24,14 +24,44 @@ function publicUser(row) {
     name: row.role === 'admin' ? 'Admin / S1 Personnel' : (row.display_name || fullName || row.username),
     station_id: row.station_id === null ? null : Number(row.station_id),
     station_name: row.station_name || '',
+    platoon_id: row.platoon_id === null || row.platoon_id === undefined ? null : Number(row.platoon_id),
+    platoon_name: row.platoon_name || '',
     must_change_password: Boolean(row.must_change_password),
     session_version: Number(row.session_version),
   };
 }
 
+let activeCountCache = { value: null, expiresAt: 0, lastQueryAt: 0 };
+
+async function readPublicActiveCount(res) {
+  const now = Date.now();
+  if (activeCountCache.value !== null && now < activeCountCache.expiresAt) {
+    res?.setHeader?.('Cache-Control', 'public, max-age=10, stale-while-revalidate=5');
+    return { success:true, active_count:activeCountCache.value, window_minutes:5, cached:true };
+  }
+  if (activeCountCache.value !== null && now - activeCountCache.lastQueryAt < 10000) {
+    res?.setHeader?.('Cache-Control', 'public, max-age=5');
+    return { success:true, active_count:activeCountCache.value, window_minutes:5, cached:true };
+  }
+  activeCountCache.lastQueryAt = now;
+  const result = await query(
+    \`SELECT COUNT(DISTINCT s.user_id)::int AS active_count
+       FROM user_sessions s JOIN users u ON u.id=s.user_id
+      WHERE s.expires_at>NOW() AND s.last_seen_at>=NOW()-INTERVAL '5 minutes'
+        AND u.is_active=TRUE\`,
+  );
+  const count = Math.max(0, Number(result.rows[0]?.active_count || 0));
+  activeCountCache = { value:count, expiresAt:now+15000, lastQueryAt:now };
+  res?.setHeader?.('Cache-Control', 'public, max-age=10, stale-while-revalidate=5');
+  return { success:true, active_count:count, window_minutes:5, cached:false };
+}
+
 export async function handleAuth(req, res, url, session, body) {
   const method = req.method || 'GET';
   const action = url.searchParams.get('action') || '';
+
+  if (method === 'GET' && action === 'active-count') return readPublicActiveCount(res);
+  if (method === 'GET' && action === 'activity') return { success:true, active:true };
 
   if (method === 'GET' && action === 'health') {
     const schema = databaseSchema();
@@ -79,10 +109,11 @@ export async function handleAuth(req, res, url, session, body) {
     const result = await query(
       `SELECT u.id AS user_id,u.username,u.password_hash,u.role,u.cadet_id,u.station_id,
               u.is_active,u.must_change_password,u.session_version,u.locked_until,u.failed_login_count,
-              u.display_name,c.first_name,c.middle_name,c.last_name,st.name AS station_name
+              u.display_name,c.first_name,c.middle_name,c.last_name,st.name AS station_name,u.platoon_id,pl.name AS platoon_name
          FROM users u
          LEFT JOIN cadets c ON c.id=u.cadet_id
          LEFT JOIN stations st ON st.id=u.station_id
+         LEFT JOIN platoons pl ON pl.id=u.platoon_id
         WHERE LOWER(u.username)=LOWER($1)
         LIMIT 1`,
       [username],
