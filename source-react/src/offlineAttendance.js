@@ -263,12 +263,3 @@ export async function clearOfflineRosterCache(userId) {
     tx.onabort=()=>{db.close();reject(tx.error||new Error('Offline cache cleanup was cancelled.'));};
   });
 }
-
-
-export async function clearOfflineRosterCache() {
-  return transaction([ROSTERS, META], 'readwrite', (tx) => {
-    tx.objectStore(ROSTERS).clear();
-    tx.objectStore(META).delete('sessions');
-    tx.objectStore(META).delete('offline_user');
-  });
-}
