@@ -61,14 +61,15 @@ export async function loadSession(req, res) {
 
   const result = await query(
     `SELECT s.id AS session_id,s.csrf_token_hash,s.expires_at,
-            u.id AS user_id,u.username,u.display_name,u.role,u.cadet_id,u.station_id,
+            u.id AS user_id,u.username,u.display_name,u.role,u.cadet_id,u.station_id,u.platoon_id,
             u.is_active,u.must_change_password,u.session_version,
             c.first_name,c.middle_name,c.last_name,c.cadet_number AS student_id,
-            st.name AS station_name
+            st.name AS station_name,pl.name AS platoon_name
        FROM user_sessions s
        JOIN users u ON u.id=s.user_id
        LEFT JOIN cadets c ON c.id=u.cadet_id
        LEFT JOIN stations st ON st.id=u.station_id
+       LEFT JOIN platoons pl ON pl.id=u.platoon_id
       WHERE s.id=$1 AND s.expires_at>NOW() AND s.last_seen_at>NOW()-INTERVAL '30 minutes' AND u.is_active=TRUE
       LIMIT 1`,
     [sessionId],
@@ -96,6 +97,8 @@ export async function loadSession(req, res) {
     name: row.role === 'admin' ? 'Admin / S1 Personnel' : (row.display_name || name || row.username),
     station_id: row.station_id === null ? null : Number(row.station_id),
     station_name: row.station_name || '',
+    platoon_id: row.platoon_id === null || row.platoon_id === undefined ? null : Number(row.platoon_id),
+    platoon_name: row.platoon_name || '',
     must_change_password: Boolean(row.must_change_password),
     session_version: Number(row.session_version),
   };
