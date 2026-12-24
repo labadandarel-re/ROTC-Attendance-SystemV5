@@ -4,6 +4,7 @@ import { auditEvent } from '../audit.js';
 import { findCadetByQr, scanCadetIdentity, hashQrToken } from '../qr.js';
 import { ApiError, fail, safeInteger, statusLabel, normalizeStatus } from '../http.js';
 import { requireRole } from '../sessions.js';
+import { requireOfficerPlatoon, assertCadetInOfficerPlatoon, assertOfflineOwner } from '../officer-scope.js';
 
 const ALLOWED_STATUS = ['present','late','absent','excused'];
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -56,6 +57,7 @@ async function recordEvent({ sessionId, cadet, direction, source, user, idempote
     );
     const session = sessionResult.rows[0];
     if (!session) throw new ApiError('Training session not found.', 404);
+    assertCadetInOfficerPlatoon(user,cadet.platoon_id);
 
     // Check idempotency after locking the session row so concurrent retries for
     // this session observe the first committed event before applying a new scan.
@@ -88,10 +90,14 @@ async function recordEvent({ sessionId, cadet, direction, source, user, idempote
          FROM session_roster sr JOIN cadets c ON c.id=sr.cadet_id
         WHERE sr.session_id=$1 AND sr.cadet_id=$2 AND sr.eligibility='eligible'
           AND c.is_active=TRUE AND c.archived_at IS NULL
+          AND ($3::bigint IS NULL OR sr.platoon_id_at_session=$3)
         LIMIT 1`,
-      [sessionId,cadet.cadet_id],
+      [sessionId,cadet.cadet_id,user.role==='attendance_officer'?requireOfficerPlatoon(user):null],
     );
-    if (!member.rows[0]) throw new ApiError(`${cadet.first_name} ${cadet.last_name} is not included in the saved session roster.`, 422);
+    if (!member.rows[0]) {
+      if (user.role==='attendance_officer') throw new ApiError('Wrong Platoon or session unavailable for your assigned platoon.',403);
+      throw new ApiError(`${cadet.first_name} ${cadet.last_name} is not included in the saved session roster.`, 422);
+    }
 
     const now = new Date();
     const recordedAt = offline && deviceAt ? new Date(deviceAt) : now;
@@ -114,7 +120,7 @@ async function recordEvent({ sessionId, cadet, direction, source, user, idempote
     if (offline && last && recordedAt.getTime() < new Date(last.occurred_at).getTime()) {
       throw new ApiError('This offline scan is older than a later attendance event already on the server. It needs administrator review.', 409);
     }
-    if (source === 'qr' && last && last.event_type === direction
+    if (last && last.event_type === direction
         && Math.abs(recordedAt.getTime() - new Date(last.occurred_at).getTime()) <= 120_000) {
       return {
         duplicate: true,event_type: last.event_type,recorded_at: last.occurred_at,
@@ -204,6 +210,7 @@ export async function handleAttendance(req, res, url, user, body) {
   const id = url.searchParams.get('id') ? safeInteger(url.searchParams.get('id'),'attendance ID') : null;
   const isOfficer = user.role === 'attendance_officer';
   requireRole(user, ['admin','attendance_officer']);
+  if (isOfficer) requireOfficerPlatoon(user);
 
   if (isOfficer && !(
     (method === 'GET' && ['roster','offline_roster'].includes(action)) ||
@@ -215,6 +222,10 @@ export async function handleAttendance(req, res, url, user, body) {
   if (method === 'GET' && action === 'roster') {
     const sid = safeInteger(url.searchParams.get('schedule_id'),'training session ID');
     await sessionInfo(sid);
+    if (isOfficer) {
+      const allowed = await query("SELECT 1 FROM session_roster WHERE session_id=$1 AND eligibility='eligible' AND platoon_id_at_session=$2 LIMIT 1",[sid,requireOfficerPlatoon(user)]);
+      if (!allowed.rows[0]) throw new ApiError('This session is not available for your assigned platoon.',403);
+    }
     const result = await query(
       `SELECT c.id AS cadet_id,c.cadet_number AS student_id,c.first_name,c.middle_name,c.last_name,
               p.name AS platoon_name,f.name AS formation_name,a.id AS attendance_id,a.status,a.method,
@@ -227,8 +238,9 @@ export async function handleAttendance(req, res, url, user, body) {
          LEFT JOIN formations f ON f.id=sr.formation_id_at_session
          LEFT JOIN attendance a ON a.session_id=sr.session_id AND a.cadet_id=sr.cadet_id
         WHERE sr.session_id=$1 AND sr.eligibility='eligible' AND c.is_active=TRUE AND c.archived_at IS NULL
+          AND ($2::bigint IS NULL OR sr.platoon_id_at_session=$2)
         ORDER BY c.last_name,c.first_name`,
-      [sid],
+      [sid,isOfficer?requireOfficerPlatoon(user):null],
     );
     return { success: true, data: result.rows.map(row => ({ ...row, status: row.status ? statusLabel(row.status) : null, method: row.method ? statusLabel(row.method) : null })) };
   }
@@ -236,6 +248,10 @@ export async function handleAttendance(req, res, url, user, body) {
   if (method === 'GET' && action === 'offline_roster') {
     const sid = safeInteger(url.searchParams.get('schedule_id'),'training session ID');
     const session = await sessionInfo(sid);
+    if (isOfficer) {
+      const allowed = await query("SELECT 1 FROM session_roster WHERE session_id=$1 AND eligibility='eligible' AND platoon_id_at_session=$2 LIMIT 1",[sid,requireOfficerPlatoon(user)]);
+      if (!allowed.rows[0]) throw new ApiError('This session is not available for your assigned platoon.',403);
+    }
     if (session.session_status !== 'open') throw new ApiError('Only an open training session can be prepared for offline scanning.', 409);
     const result = await query(
       `SELECT c.id AS cadet_id,c.cadet_number AS student_id,c.first_name,c.middle_name,c.last_name,
@@ -247,8 +263,9 @@ export async function handleAttendance(req, res, url, user, body) {
          LEFT JOIN platoons p ON p.id=sr.platoon_id_at_session
          LEFT JOIN formations f ON f.id=sr.formation_id_at_session
         WHERE sr.session_id=$1 AND sr.eligibility='eligible' AND c.is_active=TRUE AND c.archived_at IS NULL
+          AND ($2::bigint IS NULL OR sr.platoon_id_at_session=$2)
         ORDER BY c.last_name,c.first_name`,
-      [sid],
+      [sid,isOfficer?requireOfficerPlatoon(user):null],
     );
     const data = result.rows;
     const ready = data.filter(row => row.qr_hash);
@@ -309,6 +326,7 @@ export async function handleAttendance(req, res, url, user, body) {
 
   if (method === 'POST' && action === 'lookup') {
     const cadet = await findCadetByQr(String(body.qr_code || '').trim());
+    assertCadetInOfficerPlatoon(user,cadet.platoon_id);
     return { success: true, cadet: scanIdentity(cadet) };
   }
 
@@ -327,6 +345,7 @@ export async function handleAttendance(req, res, url, user, body) {
           [safeInteger(body.cadet_id,'cadet ID')],
         )).rows[0];
     if (!cadet) throw new ApiError('Cadet not found or inactive.',404);
+    assertCadetInOfficerPlatoon(user,cadet.platoon_id);
     const result = await recordEvent({ sessionId:sid,cadet,direction,source,user });
     if (!result.duplicate) await auditEvent(req,user,`attendance_${result.event_type.toLowerCase()}`,'attendance_event',result.event_id || null,
       {session_id:sid,cadet_id:cadet.cadet_id,source});
@@ -337,12 +356,12 @@ export async function handleAttendance(req, res, url, user, body) {
   if (method === 'POST' && action === 'offline_sync') {
     if (user.role !== 'attendance_officer') throw new ApiError('Only the original Attendance Officer account may synchronize offline scans.',403);
     const event = body.event && typeof body.event === 'object' ? body.event : {};
+    assertOfflineOwner(user,event);
     const sid = safeInteger(event.schedule_id,'training session ID');
     const cid = safeInteger(event.cadet_id,'cadet ID');
     const direction = String(event.direction || '').trim().toUpperCase();
     const qrHash = String(event.qr_hash || '').trim().toLowerCase();
     const requestId = String(event.request_id || '').trim().toLowerCase();
-    if (Number(event.officer_id) !== user.user_id) throw new ApiError('Sign in with the same Attendance Officer account that recorded this offline scan.',403);
     if (!['IN','OUT'].includes(direction)) fail('Offline attendance direction must be IN or OUT.');
     if (!/^[a-f0-9]{64}$/.test(qrHash)) fail('The offline QR verification hash is invalid.');
     if (!UUID_V4.test(requestId)) fail('The offline request ID is invalid.');
@@ -358,6 +377,7 @@ export async function handleAttendance(req, res, url, user, body) {
     );
     const cadet = found.rows[0];
     if (!cadet) throw new ApiError('This cadet QR is not current or is no longer active. Refresh the authorized roster while online.',422);
+    assertCadetInOfficerPlatoon(user,cadet.platoon_id);
     const result = await recordEvent({ sessionId:sid,cadet,direction,source:'offline',user,idempotencyKey:requestId,deviceAt,offline:true });
     if (result.status) result.status = statusLabel(result.status);
     return { success: true, ...result, cadet: scanIdentity(cadet) };
