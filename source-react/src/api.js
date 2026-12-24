@@ -29,6 +29,10 @@ function getApiBase() {
   return new URL(`${directory}api/`, window.location.origin);
 }
 
+export function apiUrl(path) {
+  return new URL(path, getApiBase()).href;
+}
+
 // Sends an API request, refreshes an expired CSRF token once, and returns JSON.
 let csrfToken = '';
 
