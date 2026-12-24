@@ -5,6 +5,7 @@ import { makeQR } from '../qr.js';
 import { normalizeFacebookUrl } from '../facebookProfile.js';
 import Icon from './Icon.jsx';
 import ActionDialog from './ActionDialog.jsx';
+import CadetPhotoHistory from './CadetPhotoHistory.jsx';
 
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -377,6 +378,25 @@ export default function IDCardModal({ cadet, onClose, onCadetUpdated, adminMode 
     }
   }
 
+  async function handlePhotoRestored(result) {
+    const mergedCadet = { ...currentCadet, ...(result?.cadet || {}), qr_code: currentCadet.qr_code };
+    setCurrentCadet(mergedCadet);
+    setPhotoData('');
+    setPhotoPreview('');
+    setPhotoError('');
+    setSavedPhotoState('checking');
+    onCadetUpdated?.(mergedCadet);
+    try {
+      const { photoUrl: restoredUrl } = getUrls(mergedCadet);
+      await confirmPhotoLoads(restoredUrl);
+      setSavedPhotoState('ready');
+      setPhotoMessage('The selected saved photo is restored and verified.');
+    } catch (error) {
+      setSavedPhotoState('error');
+      setPhotoError('The photo was restored on the server, but the app could not display it: ' + (error.message || 'Please reload the ID card.'));
+    }
+  }
+
   function printCard() {
     if (!currentCadet.qr_code) { setActionDialog({ type: 'info', title: 'Permanent QR code is not ready', message: 'The permanent QR code is still loading. Please try again in a moment.' }); return; }
     if (!canPrint || photoData || savingPhoto) {
@@ -482,6 +502,7 @@ export default function IDCardModal({ cadet, onClose, onCadetUpdated, adminMode 
           {savedPhotoState === 'missing' && !photoData && <p className="id-card-warning">No verified ID photo is saved yet. Choose a photo above, then select Save ID photo. Printing stays disabled until the server confirms the photo.</p>}
           {canPrint && !photoData && <p className="id-photo-saved-note" role="status"><Icon name="checkCircle" size={16} />{photoMessage || 'Your ID photo is saved and ready. You can replace it anytime with Choose photo.'}</p>}
         </section>
+        {adminMode && <CadetPhotoHistory cadet={currentCadet} onRestored={handlePhotoRestored} />}
         <div className="id-card-qr-status" role="status">
           {qrLoading ? <span>Loading permanent QR code…</span> : qrError ? <span className="text-danger">{qrError} Close and reopen this ID card to retry loading the existing permanent code.</span> : <span><Icon name="checkCircle" size={15} /> Permanent QR code ready. It will remain the same on future ID card reprints.</span>}
         </div>
