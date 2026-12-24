@@ -116,7 +116,7 @@ async function recordEvent({ sessionId, cadet, direction, source, user, idempote
 
     await tx.query('SELECT id FROM cadets WHERE id=$1 FOR UPDATE', [cadet.cadet_id]);
     const lastResult = await tx.query(
-      "SELECT id,event_type,occurred_at FROM attendance_events WHERE session_id=$1 AND cadet_id=$2 AND outcome='accepted' AND event_type IN ('IN','OUT') ORDER BY occurred_at DESC,id DESC LIMIT 1 FOR UPDATE",
+      "SELECT id,event_type,occurred_at FROM attendance_events WHERE session_id=$1 AND cadet_id=$2 AND outcome='accepted' AND event_type IN ('IN','OUT') ORDER BY occurred_at DESC,id DESC LIMIT 1",
       [sessionId,cadet.cadet_id],
     );
     const last = lastResult.rows[0] || null;
