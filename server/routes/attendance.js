@@ -110,13 +110,6 @@ async function recordEvent({ sessionId, cadet, direction, source, user, idempote
     if (offline && last && recordedAt.getTime() < new Date(last.occurred_at).getTime()) {
       throw new ApiError('This offline scan is older than a later attendance event already on the server. It needs administrator review.', 409);
     }
-    if (last && Math.abs(recordedAt.getTime() - new Date(last.occurred_at).getTime()) <= 120_000) {
-      return {
-        duplicate: true,event_type: last.event_type,recorded_at: last.occurred_at,
-        status: null,attendance_id: null,idempotency_key: idempotencyKey,
-        message: `${cadet.first_name} was just recorded as ${last.event_type}. Duplicate scan ignored.`,
-      };
-    }
     const eventCountsResult = await tx.query(
       `SELECT COUNT(*) FILTER (WHERE event_type='IN')::int AS in_count,
               COUNT(*) FILTER (WHERE event_type='OUT')::int AS out_count
