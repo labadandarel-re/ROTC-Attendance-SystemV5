@@ -62,7 +62,7 @@ export default function Scanner({ notify, handleError, goto, canManageCadets = f
   const [result, setResult] = useState(null);
   const [panelMinimized,setPanelMinimized] = useState(false);
   const [panelPosition,setPanelPosition] = useState(null);
-  useEffect(()=>{const clampPanel=()=>{const node=resultRef.current;if(!node||!panelPosition)return;const width=node.offsetWidth,height=node.offsetHeight;setPanelPosition(current=>current?{left:Math.max(8,Math.min(current.left,window.innerWidth-width-8)),top:Math.max(8,Math.min(current.top,window.innerHeight-height-8))}:current);};window.addEventListener('resize',clampPanel);return()=>window.removeEventListener('resize',clampPanel);},[panelPosition]);
+  useEffect(()=>{const clampPanel=()=>{const node=resultRef.current;if(!node||!panelPosition)return;const width=node.offsetWidth,height=node.offsetHeight;setPanelPosition(current=>current?{left:Math.max(8,Math.min(current.left,window.innerWidth-width-8)),top:Math.max(8,Math.min(current.top,window.innerHeight-height-8))}:current);};const frame=requestAnimationFrame(clampPanel);window.addEventListener('resize',clampPanel);return()=>{cancelAnimationFrame(frame);window.removeEventListener('resize',clampPanel);};},[panelPosition,panelMinimized,result]);
   const [cameraFacing,setCameraFacing] = useState('environment');
   const [manualKeyboard,setManualKeyboard] = useState(false);
   const [cameraOn, setCameraOn] = useState(false);
@@ -311,7 +311,7 @@ export default function Scanner({ notify, handleError, goto, canManageCadets = f
           return;
         }
         if (err.status === 401) { setResult({type:'error',code:'auth_error',message:'Server/Auth Error. Your sign-in session has expired. Sign in again before scanning.'}); handleError(err); return; }
-        if (err.status===403 && /wrong platoon|pending platoon assignment|not authorized for your assigned platoon/i.test(err.message||'')) { setResult({type:'error',code:'wrong_platoon',message:/pending platoon assignment/i.test(err.message||'')?'Pending platoon assignment. Contact Admin / S1 Personnel.':'Wrong Platoon. This QR is not authorized for your assigned platoon.'}); return; }
+        if (err.status===403 && /wrong platoon|pending (?:or inactive )?platoon assignment|not authorized for your assigned platoon/i.test(err.message||'')) { setResult({type:'error',code:'wrong_platoon',message:/pending (?:or inactive )?platoon assignment/i.test(err.message||'')?'Pending or inactive platoon assignment. Contact Admin / S1 Personnel.':'Wrong Platoon. This QR is not authorized for your assigned platoon.'}); return; }
         if(err.status===403){setResult({type:'error',code:'auth_error',message:'Server/Auth Error. Your security session may have expired. Refresh the page and sign in again.'});handleError(err);return;}
         let recognizedCadet = null;
         if (err.status>=500) { setResult({type:'error',code:'server_error',message:'Server/Auth Error. The server could not confirm this scan. No attendance success is shown.'}); return; }
