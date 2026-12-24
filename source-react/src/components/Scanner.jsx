@@ -62,6 +62,7 @@ export default function Scanner({ notify, handleError, goto, canManageCadets = f
   const [result, setResult] = useState(null);
   const [panelMinimized,setPanelMinimized] = useState(false);
   const [panelPosition,setPanelPosition] = useState(null);
+  useEffect(()=>{const clampPanel=()=>{const node=resultRef.current;if(!node||!panelPosition)return;const width=node.offsetWidth,height=node.offsetHeight;setPanelPosition(current=>current?{left:Math.max(8,Math.min(current.left,window.innerWidth-width-8)),top:Math.max(8,Math.min(current.top,window.innerHeight-height-8))}:current);};window.addEventListener('resize',clampPanel);return()=>window.removeEventListener('resize',clampPanel);},[panelPosition]);
   const [cameraFacing,setCameraFacing] = useState('environment');
   const [manualKeyboard,setManualKeyboard] = useState(false);
   const [cameraOn, setCameraOn] = useState(false);
