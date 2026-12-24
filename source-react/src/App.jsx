@@ -136,7 +136,10 @@ export default function App() {
       // A server-side authentication rejection must never fall back to cached
       // identity. Keep pending attendance records, but require a fresh login.
       if ([401, 403].includes(Number(error?.status))) {
+        const previousOfflineUser=await readOfflineIdentity().catch(()=>null);
+        if(previousOfflineUser?.user_id)await clearOfflineRosterCache(previousOfflineUser.user_id).catch(()=>{});
         await clearOfflineIdentity().catch(() => {});
+        if('caches' in window)await caches.delete(OFFLINE_PHOTO_CACHE).catch(()=>{});
         setUser(null);
         return;
       }
