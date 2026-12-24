@@ -221,8 +221,6 @@ export async function saveOfflineIdentity(user) {
     user_id: Number(user.user_id),
     name: user.name,
     role: 'attendance_officer',
-    station_id: user.station_id ?? null,
-    station_name: user.station_name ?? null,
     platoon_id: Number(user.platoon_id),
     platoon_name: user.platoon_name ?? null,
     platoon_is_active: true,
