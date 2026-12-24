@@ -231,18 +231,28 @@ export async function handlePhotos(req,res,url,user,body) {
 
     if (action === 'export-all') {
       requireRole(user,['admin']);
-      const result=await query(
-        'SELECT id,cadet_id,student_id,cadet_name,content_type,image_data,byte_size,saved_at FROM cadet_photo_history ORDER BY cadet_id,saved_at,id LIMIT 1001',
-      );
-      if (result.rows.length > 1000) {
-        throw new ApiError('There are more than 1,000 saved photo versions. Export by opening each cadet photo history to keep the ZIP within safe download limits.',413);
+      const [historyResult,currentResult]=await Promise.all([
+        query(
+          'SELECT id,cadet_id,student_id,cadet_name,content_type,image_data,byte_size,saved_at FROM cadet_photo_history ORDER BY cadet_id,saved_at,id LIMIT 1001',
+        ),
+        query(
+          'SELECT p.cadet_id,c.cadet_number AS student_id,'+
+          "concat_ws(' ',c.first_name,c.middle_name,c.last_name,c.suffix) AS cadet_name,"+
+          'p.content_type,p.image_data,p.byte_size,p.updated_at AS saved_at '+
+          'FROM cadet_photos p JOIN cadets c ON c.id=p.cadet_id '+
+          'WHERE NOT EXISTS (SELECT 1 FROM cadet_photo_history h WHERE h.cadet_id=p.cadet_id AND h.image_data=p.image_data) '+
+          'ORDER BY p.cadet_id,p.updated_at LIMIT 1001',
+        ),
+      ]);
+      if (historyResult.rows.length + currentResult.rows.length > 1000) {
+        throw new ApiError('There are more than 1,000 current and saved photo versions. Download each cadet photo version from the history screen to keep the ZIP within safe download limits.',413);
       }
       const entries=[];
       let totalBytes=0;
-      for (const row of result.rows) {
-        if (!ALLOWED.has(row.content_type)) continue;
+      const addPhoto=(row,isCurrent=false)=>{
+        if (!ALLOWED.has(row.content_type)) return;
         const bytes=Buffer.isBuffer(row.image_data)?row.image_data:Buffer.from(row.image_data);
-        if (!bytes.length || bytes.length!==Number(row.byte_size)) continue;
+        if (!bytes.length || bytes.length!==Number(row.byte_size)) return;
         totalBytes+=bytes.length;
         if (totalBytes>3_700_000) {
           throw new ApiError('The complete photo archive is larger than one safe download. Download each cadet photo version from the history screen instead.',413);
@@ -250,12 +260,17 @@ export async function handlePhotos(req,res,url,user,body) {
         const sid=safeFilenamePart(row.student_id,'CADET');
         const name=safeFilenamePart(row.cadet_name,'UNKNOWN');
         const ext=photoExtension(row.content_type);
+        const suffix=isCurrent
+          ? '-current-'+versionTimestamp(row.saved_at)
+          : '-photo-'+versionTimestamp(row.saved_at)+'-v'+Number(row.id);
         entries.push({
-          filename:sid+'-'+name+'/ROTC-'+sid+'-'+name+'-cadet-'+Number(row.cadet_id)+'-photo-'+versionTimestamp(row.saved_at)+'-v'+Number(row.id)+'.'+ext,
+          filename:sid+'-'+name+'/ROTC-'+sid+'-'+name+'-cadet-'+Number(row.cadet_id)+suffix+'.'+ext,
           content:bytes,
         });
-      }
-      if (!entries.length) throw new ApiError('No saved cadet photos are available to export.',404);
+      };
+      for (const row of historyResult.rows) addPhoto(row,false);
+      for (const row of currentResult.rows) addPhoto(row,true);
+      if (!entries.length) throw new ApiError('No current or saved cadet photos are available to export.',404);
       const archive=makeStoredZip(entries);
       return {__download:{filename:'ADSSU-ROTC-Cadet-Photos-'+new Date().toISOString().slice(0,10)+'.zip',contentType:'application/zip',content:archive}};
     }
