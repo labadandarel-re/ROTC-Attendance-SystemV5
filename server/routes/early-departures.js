@@ -39,12 +39,13 @@ export async function handleEarlyDepartures(req, res, url, user, body) {
     } else if (user.role === 'attendance_officer') {
       const platoonId = requireOfficerPlatoon(user);
       params.push(platoonId);
-      where.push(`sr.platoon_id_at_session=$${params.length}`);
-    } else {
+      where.push(`sr.platoon_id_at_session=${params.length}`);
+    }
+    if (user.role === 'admin' || user.role === 'attendance_officer') {
       const filter = String(url.searchParams.get('status') || '').trim().toLowerCase();
       if (REQUEST_STATUSES.includes(filter)) {
         params.push(filter);
-        where.push(`r.status=$${params.length}`);
+        where.push(`r.status=${params.length}`);
       }
     }
 
