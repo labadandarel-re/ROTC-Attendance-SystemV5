@@ -249,7 +249,13 @@ export default function CadetPortal({ view, notify, handleError, goto }) {
           </TacticalCard>
         </div>
 
-        {openedAnnouncement && <div className="modal-backdrop" role="presentation" onClick={() => setOpenedAnnouncement(null)}><section className="panel modal" role="dialog" aria-modal="true" aria-labelledby="cadet-dashboard-announcement-title" onClick={(event) => event.stopPropagation()}><div className="panel-head"><div><span className={`priority priority-${openedAnnouncement.priority.toLowerCase()}`}>{openedAnnouncement.priority}</span><h2 id="cadet-dashboard-announcement-title" className="title-2" style={{ marginTop: 8 }}>{openedAnnouncement.title}</h2></div><button type="button" className="btn btn-quiet icon-btn" onClick={() => setOpenedAnnouncement(null)} aria-label="Close announcement"><Icon name="close"/></button></div><div className="panel-body"><p className="announcement-message">{openedAnnouncement.message}</p><p className="caption-5 muted" style={{ marginTop: 20 }}>Admin / S1 Personnel · {formatDateTime(openedAnnouncement.publish_at || openedAnnouncement.created_at)}</p></div></section></div>}
+        {openedAnnouncement && (() => {
+          const priority = String(openedAnnouncement.priority || 'normal').toLowerCase();
+          return <div className="modal-backdrop" role="presentation" onClick={() => setOpenedAnnouncement(null)}><section className={`panel modal ${priority === 'urgent' ? 'announcement-urgent-modal' : ''}`} role="dialog" aria-modal="true" aria-labelledby="cadet-dashboard-announcement-title" onClick={(event) => event.stopPropagation()}>
+            <div className="panel-head"><div>{priority !== 'normal' && <span className={`priority priority-${priority}`}>{priority === 'urgent' ? 'URGENT' : openedAnnouncement.priority}</span>}<h2 id="cadet-dashboard-announcement-title" className="title-2" style={{ marginTop: 8 }}>{openedAnnouncement.title}</h2></div><button type="button" className="btn btn-quiet icon-btn" onClick={() => setOpenedAnnouncement(null)} aria-label="Close announcement"><Icon name="close"/></button></div>
+            <div className="panel-body"><p className="announcement-message">{openedAnnouncement.message}</p><p className="caption-5 muted" style={{ marginTop: 20 }}>Admin / S1 Personnel · {formatDateTime(openedAnnouncement.publish_at || openedAnnouncement.created_at)}</p></div>
+          </section></div>;
+        })()}
         {showIdCard && <IDCardModal
           cadet={cadet}
           onClose={() => setShowIdCard(false)}
