@@ -39,6 +39,10 @@ $checks = [
         str_contains($announcements, "'URGENT'") && str_contains($announcements, "priority !== 'normal'"),
     'Cadet attendance API includes the latest early-departure status' =>
         str_contains($my, 'early_departure.status AS early_departure_status'),
+    'Existing dashboard and scanning remain available before the additive migration is applied' =>
+        str_contains($my, "to_regclass('attendance_early_departure_requests')") &&
+        str_contains($attendance, "to_regclass('attendance_early_departure_requests')") &&
+        str_contains($route, 'The required database setup is pending.'),
     'Staging migration enables RLS, restricts app role, and prevents duplicate pending/approved requests' =>
         str_contains($migration, 'ENABLE ROW LEVEL SECURITY') &&
         str_contains($migration, 'TO rotc_v5_app') &&
