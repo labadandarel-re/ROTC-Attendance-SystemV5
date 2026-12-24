@@ -54,6 +54,10 @@ export async function createSession(req, res, userId) {
   return csrfToken;
 }
 
+export function sessionNotExpired(sessionRow,now=Date.now()) {
+  const expiresAt=new Date(sessionRow?.expires_at).getTime();
+  return Number.isFinite(expiresAt)&&expiresAt>now;
+}
 export async function loadSession(req, res) {
   const cookies = parseCookies(req.headers.cookie || '');
   const sessionId = cookies[COOKIE];
@@ -75,7 +79,7 @@ export async function loadSession(req, res) {
     [sessionId],
   );
   const row = result.rows[0];
-  if (!row) {
+  if (!row || !sessionNotExpired(row)) {
     clearSessionCookie(req, res);
     return null;
   }
