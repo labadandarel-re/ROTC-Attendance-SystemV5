@@ -171,7 +171,7 @@ export async function enqueueOfflineScan({ sessionId,cadet,direction,recordedAt,
         const previousAt = previous ? new Date(previous.recorded_at).getTime() : baselineAt;
         const previousDirection = previous && new Date(previous.recorded_at).getTime() >= baselineAt ? previous.direction : cadet.last_event;
         const age = previousAt ? time.getTime() - previousAt : Infinity;
-        if (previousDirection === direction && age >= 0 && age <= 120000) {
+        if (previousAt && age >= 0 && age <= 120000) {
           outcome = { duplicate: true, item: previous || { recorded_at: cadet.last_event_at, direction: cadet.last_event } };
           return;
         }
