@@ -5,6 +5,7 @@ import { findCadetByQr, scanCadetIdentity, hashQrToken } from '../qr.js';
 import { ApiError, fail, safeInteger, statusLabel, normalizeStatus } from '../http.js';
 import { requireRole } from '../sessions.js';
 import { requireOfficerPlatoon, assertCadetInOfficerPlatoon, assertOfflineOwner } from '../officer-scope.js';
+import { resolveDirection } from '../attendance-sequence.js';
 
 const ALLOWED_STATUS = ['present','late','absent','excused'];
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -35,17 +36,6 @@ function scanIdentity(cadet) {
     ...scanCadetIdentity(cadet),
     name: [cadet.first_name,cadet.middle_name,cadet.last_name].filter(Boolean).join(' '),
   };
-}
-
-function resolveDirection(lastType, requested) {
-  let direction = String(requested || 'AUTO').trim().toUpperCase();
-  if (['PRESENT','LATE',''].includes(direction)) direction = 'AUTO';
-  const last = String(lastType || '').toUpperCase();
-  if (direction === 'AUTO') return last === 'IN' ? 'OUT' : 'IN';
-  if (!['IN','OUT'].includes(direction)) throw new ApiError('Invalid attendance action. Choose IN, OUT, or automatic.', 400);
-  if (direction === 'IN' && last === 'IN') throw new ApiError('This cadet is already checked IN. Record OUT before another IN.', 409);
-  if (direction === 'OUT' && last !== 'IN') throw new ApiError('This cadet must be checked IN before recording OUT.', 409);
-  return direction;
 }
 
 async function recordEvent({ sessionId, cadet, direction, source, user, idempotencyKey = randomUUID(), deviceAt = null, offline = false }) {
@@ -113,7 +103,7 @@ async function recordEvent({ sessionId, cadet, direction, source, user, idempote
 
     await tx.query('SELECT id FROM cadets WHERE id=$1 FOR UPDATE', [cadet.cadet_id]);
     const lastResult = await tx.query(
-      'SELECT id,event_type,occurred_at FROM attendance_events WHERE session_id=$1 AND cadet_id=$2 ORDER BY occurred_at DESC,id DESC LIMIT 1 FOR UPDATE',
+      "SELECT id,event_type,occurred_at FROM attendance_events WHERE session_id=$1 AND cadet_id=$2 AND outcome='accepted' AND event_type IN ('IN','OUT') ORDER BY occurred_at DESC,id DESC LIMIT 1 FOR UPDATE",
       [sessionId,cadet.cadet_id],
     );
     const last = lastResult.rows[0] || null;
@@ -127,12 +117,32 @@ async function recordEvent({ sessionId, cadet, direction, source, user, idempote
         message: `${cadet.first_name} was just recorded as ${last.event_type}. Duplicate scan ignored.`,
       };
     }
-    const resolved = resolveDirection(last?.event_type, direction);
+    const eventCountsResult = await tx.query(
+      `SELECT COUNT(*) FILTER (WHERE event_type='IN')::int AS in_count,
+              COUNT(*) FILTER (WHERE event_type='OUT')::int AS out_count
+         FROM attendance_events
+        WHERE session_id=$1 AND cadet_id=$2 AND outcome='accepted'`,
+      [sessionId,cadet.cadet_id],
+    );
+    const eventCounts = {
+      inCount: Number(eventCountsResult.rows[0]?.in_count || 0),
+      outCount: Number(eventCountsResult.rows[0]?.out_count || 0),
+    };
     const att = await tx.query(
-      'SELECT id,status FROM attendance WHERE session_id=$1 AND cadet_id=$2 FOR UPDATE',
+      'SELECT id,status,first_in_at,last_out_at FROM attendance WHERE session_id=$1 AND cadet_id=$2 FOR UPDATE',
       [sessionId,cadet.cadet_id],
     );
     let attendanceId = att.rows[0] ? Number(att.rows[0].id) : null;
+    if (attendanceId) {
+      const earlyDeparture = await tx.query(
+        "SELECT id FROM attendance_early_departure_requests WHERE attendance_id=$1 AND status='approved' LIMIT 1",
+        [attendanceId],
+      );
+      if (earlyDeparture.rows[0]) {
+        throw new ApiError('This cadet has an approved early-departure record. No further attendance scans are allowed for this session.',409);
+      }
+    }
+    const resolved = resolveDirection(last?.event_type, direction, eventCounts);
     let status = null;
 
     if (resolved === 'IN') {
@@ -174,10 +184,24 @@ async function recordEvent({ sessionId, cadet, direction, source, user, idempote
        RETURNING id,occurred_at`,
       [sessionId,cadet.cadet_id,attendanceId,resolved,offline?'offline':source,user.user_id,user.station_id,idempotencyKey,recordedAt.toISOString()],
     );
+    let supersededEarlyDepartureIds = [];
+    if (resolved === 'OUT' && attendanceId) {
+      const superseded = await tx.query(
+        `UPDATE attendance_early_departure_requests
+            SET status='superseded',
+                review_note='A valid Time Out was recorded after this explanation was submitted.',
+                reviewed_at=NOW()
+          WHERE attendance_id=$1 AND status='pending'
+          RETURNING id`,
+        [attendanceId],
+      );
+      supersededEarlyDepartureIds = superseded.rows.map(row => Number(row.id));
+    }
     return {
       duplicate: false,event_type: resolved,recorded_at: savedEvent.rows[0].occurred_at,
       status,attendance_id: attendanceId,idempotency_key: idempotencyKey,offline,
       event_id: Number(savedEvent.rows[0].id),
+      superseded_early_departure_ids: supersededEarlyDepartureIds,
       message: `${cadet.first_name} ${cadet.last_name} checked ${resolved} successfully.`,
     };
   });
@@ -229,8 +253,8 @@ export async function handleAttendance(req, res, url, user, body) {
       `SELECT c.id AS cadet_id,c.cadet_number AS student_id,c.first_name,c.middle_name,c.last_name,
               p.name AS platoon_name,f.name AS formation_name,a.id AS attendance_id,a.status,a.method,
               a.first_in_at AS time_recorded,a.first_in_at,a.last_out_at,
-              (SELECT e.event_type FROM attendance_events e WHERE e.session_id=sr.session_id AND e.cadet_id=sr.cadet_id ORDER BY e.id DESC LIMIT 1) AS last_event,
-              (SELECT e.occurred_at FROM attendance_events e WHERE e.session_id=sr.session_id AND e.cadet_id=sr.cadet_id ORDER BY e.id DESC LIMIT 1) AS last_event_at,
+              (SELECT e.event_type FROM attendance_events e WHERE e.session_id=sr.session_id AND e.cadet_id=sr.cadet_id ORDER BY e.occurred_at DESC,e.id DESC LIMIT 1) AS last_event,
+              (SELECT e.occurred_at FROM attendance_events e WHERE e.session_id=sr.session_id AND e.cadet_id=sr.cadet_id ORDER BY e.occurred_at DESC,e.id DESC LIMIT 1) AS last_event_at,
               (SELECT COUNT(*)::int FROM attendance_events e WHERE e.session_id=sr.session_id AND e.cadet_id=sr.cadet_id) AS event_count
          FROM session_roster sr JOIN cadets c ON c.id=sr.cadet_id
          LEFT JOIN platoons p ON p.id=sr.platoon_id_at_session
@@ -348,6 +372,11 @@ export async function handleAttendance(req, res, url, user, body) {
     const result = await recordEvent({ sessionId:sid,cadet,direction,source,user });
     if (!result.duplicate) await auditEvent(req,user,`attendance_${result.event_type.toLowerCase()}`,'attendance_event',result.event_id || null,
       {session_id:sid,cadet_id:cadet.cadet_id,source});
+    for (const requestId of result.superseded_early_departure_ids || []) {
+      await auditEvent(req,user,'attendance_early_departure_superseded','attendance_early_departure_request',requestId,
+        {session_id:sid,cadet_id:cadet.cadet_id,reason:'A valid Time Out was recorded after submission.'});
+    }
+    delete result.superseded_early_departure_ids;
     if (result.status) result.status = statusLabel(result.status);
     return { success: true, ...result, cadet: scanIdentity(cadet) };
   }
