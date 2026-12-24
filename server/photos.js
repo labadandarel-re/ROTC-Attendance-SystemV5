@@ -1,6 +1,8 @@
 import { query, withTransaction } from './db.js';
 import { ApiError, fail, safeInteger } from './http.js';
 import { requireRole } from './sessions.js';
+import { assertCadetInOfficerPlatoon } from './officer-scope.js';
+import { auditEvent } from './audit.js';
 
 const MAX_PHOTO_BYTES = 2_800_000;
 const ALLOWED = new Set(['image/jpeg','image/png','image/webp']);
@@ -25,22 +27,44 @@ export function decodeCadetPhoto(dataUrl) {
   return { bytes, contentType:match[1] };
 }
 
-export async function saveCadetPhoto(tx,cadetId,dataUrl) {
-  if (!dataUrl) return null;
-  const {bytes,contentType}=decodeCadetPhoto(dataUrl);
+async function archiveCurrentPhoto(tx,cadetId) {
+  const current=await tx.query(
+    `SELECT c.cadet_number AS student_id,
+            COALESCE(NULLIF(BTRIM(CONCAT_WS(' ',c.first_name,c.middle_name,c.last_name)),''),'Unknown cadet') AS cadet_name,
+            p.content_type,p.image_data,p.byte_size,p.updated_at
+       FROM cadets c JOIN cadet_photos p ON p.cadet_id=c.id
+      WHERE c.id=$1 FOR UPDATE OF c,p`,
+    [cadetId],
+  );
+  const row=current.rows[0];
+  if(!row||!row.image_data||!ALLOWED.has(row.content_type))return false;
+  const bytes=Buffer.isBuffer(row.image_data)?row.image_data:Buffer.from(row.image_data);
+  if(!bytes.length||bytes.length!==Number(row.byte_size)||bytes.length>MAX_PHOTO_BYTES)throw new ApiError('The current ID photo failed its archive integrity check. No replacement was made.',415);
   await tx.query(
-    `INSERT INTO cadet_photos (cadet_id,content_type,image_data,byte_size,updated_at)
-     VALUES ($1,$2,$3,$4,NOW())
-     ON CONFLICT (cadet_id) DO UPDATE SET
-       content_type=EXCLUDED.content_type,image_data=EXCLUDED.image_data,
+    `INSERT INTO cadet_photo_history(cadet_id,student_id,cadet_name,content_type,image_data,byte_size,saved_at)
+     SELECT $1,$2,$3,$4,$5,$6,COALESCE($7,NOW())
+      WHERE NOT EXISTS(SELECT 1 FROM cadet_photo_history h WHERE h.cadet_id=$1 AND h.image_data=$5)`,
+    [cadetId,row.student_id||('CADET-'+cadetId),row.cadet_name,row.content_type,bytes,bytes.length,row.updated_at],
+  );
+  return true;
+}
+
+export async function saveCadetPhoto(tx,cadetId,dataUrl) {
+  if(!dataUrl)return null;
+  const {bytes,contentType}=decodeCadetPhoto(dataUrl);
+  const archivedCurrent=await archiveCurrentPhoto(tx,cadetId);
+  await tx.query(
+    `INSERT INTO cadet_photos(cadet_id,content_type,image_data,byte_size,updated_at)
+     VALUES($1,$2,$3,$4,NOW())
+     ON CONFLICT(cadet_id) DO UPDATE SET content_type=EXCLUDED.content_type,image_data=EXCLUDED.image_data,
        byte_size=EXCLUDED.byte_size,updated_at=NOW()`,
     [cadetId,contentType,bytes,bytes.length],
   );
-  const photoPath=`cadet-photo.php?id=${Number(cadetId)}`;
+  const photoPath='cadet-photo.php?id='+Number(cadetId);
+  // Update the cadet pointer only after the new photo row has been written successfully.
   await tx.query('UPDATE cadets SET photo_path=$1,updated_at=NOW() WHERE id=$2',[photoPath,cadetId]);
-  return photoPath;
+  return {photoPath,archivedCurrent};
 }
-
 
 function crc32(buffer) {
   let crc = 0xffffffff;
@@ -116,6 +140,12 @@ function photoExtension(contentType) {
   return contentType === 'image/jpeg' ? 'jpg' : contentType === 'image/png' ? 'png' : 'webp';
 }
 
+function versionTimestamp(value) {
+  const parsed=new Date(value||Date.now());
+  const safe=Number.isNaN(parsed.getTime())?new Date():parsed;
+  return safe.toISOString().replace(/[^0-9]/g,'').slice(0,14);
+}
+
 export async function handlePhotos(req,res,url,user,body) {
   const method=req.method || 'GET';
   const role=user?.role;
@@ -126,34 +156,32 @@ export async function handlePhotos(req,res,url,user,body) {
       requireRole(user,['admin']);
       const cadetId=safeInteger(body.cadet_id,'cadet ID');
       const versionId=safeInteger(body.version_id,'photo version ID');
-      const restoredPath=await withTransaction(async tx => {
-        const cadetResult=await tx.query('SELECT id FROM cadets WHERE id=$1 FOR UPDATE',[cadetId]);
-        if (!cadetResult.rows[0]) throw new ApiError('Cadet record not found.',404);
-        const historyResult=await tx.query(
-          'SELECT content_type,image_data,byte_size FROM cadet_photo_history WHERE id=$1 AND cadet_id=$2 LIMIT 1',
-          [versionId,cadetId],
-        );
+      const restored=await withTransaction(async tx => {
+        const cadetResult=await tx.query('SELECT id,cadet_number,first_name,middle_name,last_name FROM cadets WHERE id=$1 FOR UPDATE',[cadetId]);
+        const cadet=cadetResult.rows[0];
+        if(!cadet)throw new ApiError('Cadet record not found.',404);
+        const historyResult=await tx.query('SELECT content_type,image_data,byte_size FROM cadet_photo_history WHERE id=$1 AND cadet_id=$2 LIMIT 1',[versionId,cadetId]);
         const version=historyResult.rows[0];
-        if (!version || !ALLOWED.has(version.content_type)) throw new ApiError('The selected photo version was not found.',404);
+        if(!version||!ALLOWED.has(version.content_type))throw new ApiError('The selected photo version was not found.',404);
         const bytes=Buffer.isBuffer(version.image_data)?version.image_data:Buffer.from(version.image_data);
-        if (!bytes.length || bytes.length!==Number(version.byte_size) || bytes.length>MAX_PHOTO_BYTES) {
-          throw new ApiError('The saved photo version failed its integrity check.',415);
-        }
+        if(!bytes.length||bytes.length!==Number(version.byte_size)||bytes.length>MAX_PHOTO_BYTES)throw new ApiError('The saved photo version failed its integrity check.',415);
+        const archivedCurrent=await archiveCurrentPhoto(tx,cadetId);
         await tx.query(
-          'INSERT INTO cadet_photos (cadet_id,content_type,image_data,byte_size,updated_at) VALUES ($1,$2,$3,$4,NOW()) ON CONFLICT (cadet_id) DO UPDATE SET content_type=EXCLUDED.content_type,image_data=EXCLUDED.image_data,byte_size=EXCLUDED.byte_size,updated_at=NOW()',
+          'INSERT INTO cadet_photos(cadet_id,content_type,image_data,byte_size,updated_at) VALUES($1,$2,$3,$4,NOW()) ON CONFLICT(cadet_id) DO UPDATE SET content_type=EXCLUDED.content_type,image_data=EXCLUDED.image_data,byte_size=EXCLUDED.byte_size,updated_at=NOW()',
           [cadetId,version.content_type,bytes,bytes.length],
         );
         const path='cadet-photo.php?id='+Number(cadetId);
         await tx.query('UPDATE cadets SET photo_path=$1,updated_at=NOW() WHERE id=$2',[path,cadetId]);
-        return path;
+        return {path,archivedCurrent,studentId:cadet.cadet_number,name:[cadet.first_name,cadet.middle_name,cadet.last_name].filter(Boolean).join(' ')};
       });
+      await auditEvent(req,user,'cadet_photo_restored','cadet',cadetId,{version_id:versionId,archived_current:restored.archivedCurrent,student_id:restored.studentId});;
       return {
         success:true,
         file_verified:true,
         restored:true,
         message:'The selected photo was restored. The photo that was replaced remains in history.',
-        cadet:{cadet_id:cadetId,photo_path:restoredPath},
-        photo_path:restoredPath,
+        cadet:{cadet_id:cadetId,photo_path:restored.path},
+        photo_path:restored.path,
       };
     }
 
@@ -171,13 +199,14 @@ export async function handlePhotos(req,res,url,user,body) {
     }
     const dataUrl=String(body.photo_data || '');
     if (!dataUrl) fail('Choose an ID photo before uploading.');
-    const photoPath=await withTransaction(tx=>saveCadetPhoto(tx,cadetId,dataUrl));
+    const photoSaved=await withTransaction(tx=>saveCadetPhoto(tx,cadetId,dataUrl));
+    await auditEvent(req,user,'cadet_photo_uploaded','cadet',cadetId,{archived_current:photoSaved.archivedCurrent});
     return {
       success:true,
       file_verified:true,
       message:'ID photo uploaded and verified. A labeled history version was saved automatically.',
-      cadet:{cadet_id:cadetId,photo_path:photoPath},
-      photo_path:photoPath,
+      cadet:{cadet_id:cadetId,photo_path:photoSaved.photoPath},
+      photo_path:photoSaved.photoPath,
     };
   }
 
@@ -201,7 +230,7 @@ export async function handlePhotos(req,res,url,user,body) {
       requireRole(user,['admin']);
       const versionId=safeInteger(url.searchParams.get('version'),'photo version ID');
       const result=await query(
-        'SELECT h.cadet_id,h.student_id,h.cadet_name,h.content_type,h.image_data,h.byte_size FROM cadet_photo_history h WHERE h.id=$1 LIMIT 1',
+        'SELECT h.cadet_id,h.student_id,h.cadet_name,h.content_type,h.image_data,h.byte_size,h.saved_at FROM cadet_photo_history h WHERE h.id=$1 LIMIT 1',
         [versionId],
       );
       const row=result.rows[0];
@@ -213,7 +242,7 @@ export async function handlePhotos(req,res,url,user,body) {
       const sid=safeFilenamePart(row.student_id,'CADET');
       const name=safeFilenamePart(row.cadet_name,'UNKNOWN');
       const ext=photoExtension(row.content_type);
-      const filename='ROTC-'+sid+'-'+name+'-cadet-'+Number(row.cadet_id)+'-photo-v'+versionId+'.'+ext;
+      const filename='ROTC-'+sid+'-'+name+'-cadet-'+Number(row.cadet_id)+'-photo-'+versionTimestamp(row.saved_at)+'-v'+versionId+'.'+ext;
       if (action === 'download-version') {
         return {__download:{filename,contentType:row.content_type,content:bytes}};
       }
@@ -223,7 +252,7 @@ export async function handlePhotos(req,res,url,user,body) {
     if (action === 'export-all') {
       requireRole(user,['admin']);
       const result=await query(
-        'SELECT id,cadet_id,student_id,cadet_name,content_type,image_data,byte_size FROM cadet_photo_history ORDER BY cadet_id,saved_at,id LIMIT 1001',
+        'SELECT id,cadet_id,student_id,cadet_name,content_type,image_data,byte_size,saved_at FROM cadet_photo_history ORDER BY cadet_id,saved_at,id LIMIT 1001',
       );
       if (result.rows.length > 1000) {
         throw new ApiError('There are more than 1,000 saved photo versions. Export by opening each cadet photo history to keep the ZIP within safe download limits.',413);
@@ -242,7 +271,7 @@ export async function handlePhotos(req,res,url,user,body) {
         const name=safeFilenamePart(row.cadet_name,'UNKNOWN');
         const ext=photoExtension(row.content_type);
         entries.push({
-          filename:sid+'-'+name+'/ROTC-'+sid+'-'+name+'-cadet-'+Number(row.cadet_id)+'-photo-v'+Number(row.id)+'.'+ext,
+          filename:sid+'-'+name+'/ROTC-'+sid+'-'+name+'-cadet-'+Number(row.cadet_id)+'-photo-'+versionTimestamp(row.saved_at)+'-v'+Number(row.id)+'.'+ext,
           content:bytes,
         });
       }
@@ -258,11 +287,12 @@ export async function handlePhotos(req,res,url,user,body) {
       throw new ApiError('Cadets may only view their own ID photo.',403);
     }
     const result=await query(
-      'SELECT c.id,c.is_active,c.archived_at,p.content_type,p.image_data,p.byte_size FROM cadets c LEFT JOIN cadet_photos p ON p.cadet_id=c.id WHERE c.id=$1 LIMIT 1',
+      'SELECT c.id,c.is_active,c.archived_at,c.platoon_id,p.content_type,p.image_data,p.byte_size FROM cadets c LEFT JOIN cadet_photos p ON p.cadet_id=c.id WHERE c.id=$1 LIMIT 1',
       [cadetId],
     );
     const row=result.rows[0];
     if (!row) throw new ApiError('Cadet photo record not found.',404);
+    assertCadetInOfficerPlatoon(user,row.platoon_id);
     if (role!=='admin' && (!row.is_active || row.archived_at)) {
       throw new ApiError('Active cadet photo not found.',404);
     }
