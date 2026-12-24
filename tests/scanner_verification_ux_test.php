@@ -5,7 +5,7 @@ $photoApi = file_get_contents($root . '/rotc/api/cadet-photo.php');
 $idCard = file_get_contents($root . '/source-react/src/components/IDCardModal.jsx');
 $checks = [
     'Scan verification is rendered before the scanner and attendance sheet so it appears immediately' => strpos($scanner, 'className={`scan-verification') !== false && strpos($scanner, 'className={`scan-verification') < strpos($scanner, '<div className="split station">'),
-    'New scan results automatically scroll into view only when outside the viewport' => str_contains($scanner, 'resultRef.current') && str_contains($scanner, 'scrollIntoView({ behavior: reduceMotion ? \'auto\' : \'smooth\', block: \'start\' })'),
+    'Scan result panel stays movable without forcing camera scroll and is clamped to the viewport' => str_contains($scanner, 'panelPosition') && str_contains($scanner, 'beginPanelDrag') && str_contains($scanner, 'movePanelDrag') && str_contains($scanner, 'window.innerWidth-node.offsetWidth-8') && !str_contains($scanner, 'scrollIntoView('),
     'Scanner explicitly distinguishes verified QR from recorded attendance' => str_contains($scanner, 'QR VERIFIED ·') && str_contains($scanner, 'QR VERIFIED · ATTENDANCE NOT RECORDED') && str_contains($scanner, 'attendanceRecorded: !res.duplicate'),
     'Offline verification is labeled pending sync rather than recorded centrally' => str_contains($scanner, 'QR VERIFIED · PENDING SYNC') && str_contains($scanner, 'pendingSync: !duplicate'),
     'Direction remains the selected IN or OUT mode for online and offline scans' => str_contains($scanner, 'direction: selectedMode') && str_contains($scanner, 'direction: selectedMode') && str_contains($scanner, 'Select IN when cadets arrive and OUT when they leave'),
