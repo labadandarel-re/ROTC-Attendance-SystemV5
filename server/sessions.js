@@ -68,7 +68,7 @@ export async function loadSession(req, res) {
             u.id AS user_id,u.username,u.display_name,u.role,u.cadet_id,u.station_id,u.platoon_id,
             u.is_active,u.must_change_password,u.session_version,
             c.first_name,c.middle_name,c.last_name,c.cadet_number AS student_id,
-            st.name AS station_name,pl.name AS platoon_name
+            st.name AS station_name,pl.name AS platoon_name,pl.is_active AS platoon_is_active
        FROM user_sessions s
        JOIN users u ON u.id=s.user_id
        LEFT JOIN cadets c ON c.id=u.cadet_id
@@ -103,6 +103,7 @@ export async function loadSession(req, res) {
     station_name: row.station_name || '',
     platoon_id: row.platoon_id === null || row.platoon_id === undefined ? null : Number(row.platoon_id),
     platoon_name: row.platoon_name || '',
+    platoon_is_active: row.platoon_id === null || row.platoon_id === undefined ? false : row.platoon_is_active === true,
     must_change_password: Boolean(row.must_change_password),
     session_version: Number(row.session_version),
   };
