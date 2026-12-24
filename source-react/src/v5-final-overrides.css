@@ -76,3 +76,8 @@ html[data-theme='light'] .shell.tac .btn-primary { color:#ffffff; background:#14
 @media (prefers-reduced-motion:reduce) {
   .shell.tac *, .shell.tac *::before, .shell.tac *::after { scroll-behavior:auto !important; animation-duration:.01ms !important; transition-duration:.01ms !important; }
 }
+/* ID-card modal: keep the full form, history and both card sides vertically reachable on phones/tablets. */
+.shell.tac .id-card-modal-backdrop { align-items:flex-start !important; justify-content:center; overflow-x:hidden; overflow-y:auto !important; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding: max(8px,env(safe-area-inset-top)) 8px max(8px,env(safe-area-inset-bottom)); }
+.shell.tac .id-card-modal { min-height:0; max-height:calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-x:hidden !important; overflow-y:auto !important; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; touch-action:pan-y; }
+@media (max-width:640px) { .shell.tac .id-card-modal { width:100%; max-width:100%; margin:0 auto; padding:14px; } .shell.tac .id-card-preview-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; } .shell.tac .id-card-preview-side { min-width:0; } }
+@media (max-width:380px) { .shell.tac .id-card-preview-grid { grid-template-columns:minmax(0,1fr); } .shell.tac .id-preview-card { margin-inline:auto; } }
