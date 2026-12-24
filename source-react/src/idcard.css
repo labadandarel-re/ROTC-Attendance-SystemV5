@@ -83,3 +83,102 @@
 .id-preview-qr .id-qr-preview-wrap { display: grid; justify-items: center; gap: 1px; width: 100%; }
 .id-preview-qr .id-qr-preview-wrap svg { width: 66px; height: 66px; }
 .id-qr-preview-label { display: block; max-width: 100%; color: #314d37; font-size: 5px; line-height: 1; font-weight: 800; text-align: center; overflow-wrap: anywhere; }
+
+
+/* Admin photo archive: identity-first labels, small previews, and touch-sized controls. */
+.cadet-photo-history {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--soft);
+}
+.cadet-photo-history-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cadet-photo-history-head > div { min-width: 0; }
+.cadet-photo-history-head h3 { margin: 0; color: var(--ink); font-size: 15px; }
+.cadet-photo-history-head p { margin: 5px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.cadet-photo-history-head .btn { flex: 0 0 auto; }
+.cadet-photo-history-list { display: grid; gap: 10px; }
+.cadet-photo-history-item {
+  display: grid;
+  grid-template-columns: 82px minmax(0,1fr);
+  gap: 12px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.cadet-photo-history-thumb {
+  display: grid;
+  width: 82px;
+  height: 90px;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--muted);
+  background: var(--soft);
+  font-size: 11px;
+}
+.cadet-photo-history-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cadet-photo-history-info { display: grid; align-content: start; justify-items: start; gap: 4px; min-width: 0; }
+.cadet-photo-history-info > strong { color: var(--ink); font-size: 14px; overflow-wrap: anywhere; }
+.cadet-photo-history-info > span, .cadet-photo-history-info > small { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+.cadet-photo-history-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 5px; }
+.cadet-photo-history-actions .btn { min-height: 38px; }
+.cadet-photo-restore-confirm {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 4px;
+  padding: 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--raised);
+}
+.cadet-photo-restore-confirm span { flex: 1 1 100%; color: var(--ink); font-size: 12px; line-height: 1.45; }
+
+/* The ID modal itself scrolls on phones; the backdrop never traps its lower actions. */
+.id-card-modal-backdrop {
+  align-items: flex-start;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.id-card-modal {
+  max-height: calc(100dvh - 40px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+@media (max-width: 640px) {
+  .id-card-modal-backdrop {
+    align-items: flex-start;
+    padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom));
+  }
+  .id-card-modal {
+    max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    width: 100%;
+    padding: 15px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .cadet-photo-history { padding: 12px; }
+  .cadet-photo-history-head { flex-direction: column; }
+  .cadet-photo-history-head .btn { width: 100%; }
+  .cadet-photo-history-item { grid-template-columns: 68px minmax(0,1fr); gap: 9px; padding: 8px; }
+  .cadet-photo-history-thumb { width: 68px; height: 78px; }
+  .cadet-photo-history-actions { width: 100%; }
+  .cadet-photo-history-actions .btn { flex: 1 1 100%; width: 100%; }
+  .cadet-photo-restore-confirm { align-items: stretch; }
+  .cadet-photo-restore-confirm .btn { flex: 1 1 100%; width: 100%; }
+}
