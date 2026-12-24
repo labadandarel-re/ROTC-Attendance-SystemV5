@@ -99,10 +99,20 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (user && !user.offline_local) saveOfflineIdentity(user).catch(() => {});
+    if (user && !user.offline_local && user.role==='attendance_officer' && user.platoon_id) saveOfflineIdentity(user).catch(() => {});
   }, [user]);
 
   const notify = useCallback((type, text) => setNotice({ type, text }), []);
+
+  useEffect(() => {
+    if (!user || user.offline_local) return undefined;
+    const heartbeat=()=>{if(document.visibilityState==='visible')api('auth.php?action=activity').catch(()=>{});};
+    const onVisibility=()=>{if(document.visibilityState==='visible')heartbeat();};
+    heartbeat();
+    const timer=window.setInterval(heartbeat,60_000);
+    document.addEventListener('visibilitychange',onVisibility);
+    return ()=>{window.clearInterval(timer);document.removeEventListener('visibilitychange',onVisibility);};
+  },[user?.user_id,user?.offline_local]);
 
   const checkDb = useCallback(async () => {
     setDb({ checking: true, ok: false, message: '' });
@@ -212,7 +222,7 @@ export default function App() {
   async function logout() {
     if (!user?.offline_local) await api('auth.php?action=logout', 'POST').catch(() => {});
     await clearOfflineIdentity().catch(() => {});
-    await clearOfflineRosterCache().catch(() => {});
+    await clearOfflineRosterCache(user?.user_id).catch(() => {});
     if ('caches' in window) await caches.delete(OFFLINE_PHOTO_CACHE).catch(() => {});
     setMenuOpen(false);
     setUser(null);
@@ -329,7 +339,7 @@ export default function App() {
         <div className="sidebar-foot">
           <div className="who">
             <p className="who-name">{user.name}</p>
-            <p className="who-role">{user.role === 'admin' ? 'Admin / S1 Personnel' : user.role === 'attendance_officer' ? `Attendance Officer · ${user.station_name || 'Station not assigned'}` : 'Cadet account'}</p>
+            <p className="who-role">{user.role === 'admin' ? 'Admin / S1 Personnel' : user.role === 'attendance_officer' ? `Attendance Officer · ${user.platoon_name || 'Pending platoon assignment'}` : 'Cadet account'}</p>
           </div>
           <p className={`db-state ${db.ok ? 'is-online' : 'is-offline'}`} title={db.message}>
             <span className="db-dot" aria-hidden="true" />
@@ -361,7 +371,7 @@ export default function App() {
           ) : user.role === 'admin' || user.role === 'attendance_officer' ? (
             <>
               {view === 'dashboard' && user.role === 'admin' && <Dashboard {...props} />}
-              {view === 'scan' && <Scanner {...props} canManageCadets={user.role === 'admin'} attendanceOfficer={user.role === 'attendance_officer'} stationName={user.station_name} offlineOfficerId={user.user_id} />}
+              {user.role==='attendance_officer'&&!user.platoon_id&&!user.must_change_password ? <section className='panel pending-platoon-panel' role='status'><div className='panel-body'><div className='scan-verification-icon'><Icon name='shield' size={24}/></div><h2>Pending platoon assignment</h2><p>Your Attendance Officer account has not been assigned to a platoon yet. QR attendance, rosters, photo access, and synchronization remain unavailable until Admin / S1 assigns your platoon.</p><p className='field-help'>Your account is signed in, but no unrestricted platoon access is permitted.</p></div></section> : <>{view === 'scan' && <Scanner {...props} canManageCadets={user.role === 'admin'} attendanceOfficer={user.role === 'attendance_officer'} platoonName={user.platoon_name} offlineOfficerId={user.user_id} />}</>}
               {view === 'records' && user.role === 'admin' && <Records {...props} />}
               {view === 'cadets' && user.role === 'admin' && <Cadets {...props} />}
               {view === 'officers' && user.role === 'admin' && <AttendanceOfficers {...props} />}
@@ -371,7 +381,7 @@ export default function App() {
               {view === 'corrections' && user.role === 'admin' && <CorrectionRequests {...props} role="admin" />}
               {view === 'reports' && user.role === 'admin' && <Reports {...props} />}
               {view === 'system' && user.role === 'admin' && <SystemTools {...props} />}
-              {user.role === 'attendance_officer' && !['scan','account'].includes(view) && <Scanner {...props} attendanceOfficer stationName={user.station_name} offlineOfficerId={user.user_id} />}
+              {user.role === 'attendance_officer' && !user.platoon_id && <section className='panel pending-platoon-panel'><div className='panel-body'><h2>Pending platoon assignment</h2><p>Contact Admin / S1 to assign your platoon before attendance duty.</p></div></section>}{user.role === 'attendance_officer' && user.platoon_id && !['scan','account'].includes(view) && <Scanner {...props} attendanceOfficer platoonName={user.platoon_name} offlineOfficerId={user.user_id} />}
             </>
           ) : (
             <CadetPortal view={view} {...props} />
