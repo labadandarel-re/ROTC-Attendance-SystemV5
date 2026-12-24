@@ -6,7 +6,7 @@ import { sessionNotExpired } from '../../server/sessions.js';
 const officer={role:'attendance_officer',user_id:15,platoon_id:7};
 
 test('unmatched officer is denied every attendance endpoint',()=>{
-  assert.throws(()=>requireOfficerPlatoon({...officer,platoon_id:null}),(error)=>error.status===403&&/Pending platoon assignment/.test(error.message));
+  assert.throws(()=>requireOfficerPlatoon({...officer,platoon_id:null}),(error)=>error.status===403&&/Pending or inactive platoon assignment/.test(error.message));
   assert.throws(()=>authorizeOfficerEndpoint({...officer,platoon_id:null},{method:'GET',path:'schedules.php',action:''}),(error)=>error.status===403);
 });
 
