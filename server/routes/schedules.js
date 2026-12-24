@@ -191,12 +191,12 @@ export async function handleSchedules(req, res, url, user, body) {
         if (!sessionId) fail('Missing training session ID.');
         const result = await tx.query('SELECT status FROM training_sessions WHERE id=$1 FOR UPDATE', [sessionId]);
         if (!result.rows[0]) throw new ApiError('Training session not found.', 404);
-        if (result.rows[0].status !== 'scheduled') throw new ApiError('Only a scheduled session can be edited. Opened or completed session history is locked.', 409);
+        if (!['scheduled','open'].includes(result.rows[0].status)) throw new ApiError('Only scheduled sessions or open sessions with no attendance activity can be edited. Closed and cancelled sessions are locked.', 409);
         const activity = await tx.query(
           'SELECT (SELECT COUNT(*) FROM attendance_events WHERE session_id=$1)+(SELECT COUNT(*) FROM attendance WHERE session_id=$1) AS n',
           [sessionId],
         );
-        if (Number(activity.rows[0].n) > 0) throw new ApiError('This session already has attendance history and cannot be reconfigured. Cancel it and create a new session.', 409);
+        if (Number(activity.rows[0].n) > 0) throw new ApiError('This session already has attendance activity. Its settings and roster are locked to protect the recorded history.', 409);
         await tx.query(
           `UPDATE training_sessions SET title=$1,activity_type=$2,session_date=$3,starts_at=$4::timestamptz,
                   ends_at=$5::timestamptz,attendance_opens_at=$6::timestamptz,attendance_closes_at=$7::timestamptz,
