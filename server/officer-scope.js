@@ -25,7 +25,8 @@ export function authorizeOfficerEndpoint(user,{method,path,action}) {
   const allowed=
     (method==='GET'&&path==='schedules.php'&&action==='')||
     (path==='attendance.php'&&((method==='GET'&&['roster','offline_roster'].includes(action))||(method==='POST'&&['scan','lookup','event','offline_sync'].includes(action))))||
-    (method==='GET'&&path==='cadet-photo.php'&&action==='');
+    (method==='GET'&&path==='cadet-photo.php'&&action==='')||
+    (path==='early-departure-requests.php'&&((method==='GET'&&action==='')||method==='PUT'));
   if(!allowed)throw deny('Attendance Officers may only access their assigned platoon attendance station, account security, and authorized cadet photos.');
   return platoonId;
 }
