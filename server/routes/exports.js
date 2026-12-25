@@ -248,7 +248,7 @@ function columnName(index) {
   return result;
 }
 
-function worksheetXml(rows) {
+function worksheetXml(rows, printable = false) {
   const width = Math.max(1, ...rows.map(row => row.length));
   const height = Math.max(1, rows.length);
   const cells = rows.map((row, rowIndex) => {
@@ -256,7 +256,8 @@ function worksheetXml(rows) {
     const values = row.map((value, colIndex) => {
       const address = columnName(colIndex) + r;
       // Inline strings prevent user-provided text from being interpreted as formulas.
-      return '<c r="' + address + '" t="inlineStr"><is><t xml:space="preserve">' +
+      const style = printable ? (rowIndex === 0 ? 1 : (rowIndex === 3 || rowIndex === 4 ? 2 : (rowIndex === 8 ? 3 : (rowIndex === 7 ? 4 : (rowIndex === rows.length - 2 ? 5 : 0))))) : (rowIndex === 0 ? 2 : 0);
+      return '<c r="' + address + '" s="' + style + '" t="inlineStr"><is><t xml:space="preserve">' +
         xmlEscape(spreadsheetSafe(value)) + '</t></is></c>';
     }).join('');
     return '<row r="' + r + '">' + values + '</row>';
@@ -271,6 +272,7 @@ function worksheetXml(rows) {
     '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
     '<sheetFormatPr defaultRowHeight="18"/>' +
     '<sheetData>' + cells + '</sheetData>' + filter +
+    (printable ? '<pageMargins left="0.25" right="0.25" top="0.35" bottom="0.35" header="0.2" footer="0.2"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : '') +
     '<pageMargins left="0.25" right="0.25" top="0.5" bottom="0.5" header="0.2" footer="0.2"/>' +
     '</worksheet>';
 }
@@ -283,6 +285,7 @@ export function createXlsx(sheets) {
   const normalized = sheets.map((sheet, index) => ({
     name: safeSheetName(sheet.name || 'Sheet ' + (index + 1), used),
     rows: Array.isArray(sheet.rows) ? sheet.rows : [],
+    printable: Boolean(sheet.printable),
   }));
   const workbookSheets = normalized.map((sheet, index) =>
     '<sheet name="' + xmlEscape(sheet.name) + '" sheetId="' + (index + 1) +
@@ -294,6 +297,7 @@ export function createXlsx(sheets) {
     '<bookViews><workbookView/></bookViews><sheets>' + workbookSheets + '</sheets></workbook>';
   const workbookRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    '<Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
     normalized.map((sheet, index) =>
       '<Relationship Id="rId' + (index + 1) +
       '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" ' +
@@ -303,6 +307,7 @@ export function createXlsx(sheets) {
     '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
     '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
     '<Default Extension="xml" ContentType="application/xml"/>' +
+    '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
     '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
     normalized.map((sheet, index) =>
       '<Override PartName="/xl/worksheets/sheet' + (index + 1) +
@@ -316,10 +321,11 @@ export function createXlsx(sheets) {
     { name: '[Content_Types].xml', content: contentTypes },
     { name: '_rels/.rels', content: rootRels },
     { name: 'xl/workbook.xml', content: workbook },
+    { name: 'xl/styles.xml', content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><b/><sz val="14"/><color rgb="FF203D67"/><name val="Arial"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF203D67"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FF555555"/></left><right style="thin"><color rgb="FF555555"/></right><top style="thin"><color rgb="FF555555"/></top><bottom style="thin"><color rgb="FF555555"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="6"><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="left"/></xf><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs></styleSheet>' },
     { name: 'xl/_rels/workbook.xml.rels', content: workbookRels },
     ...normalized.map((sheet, index) => ({
       name: 'xl/worksheets/sheet' + (index + 1) + '.xml',
-      content: worksheetXml(sheet.rows),
+      content: worksheetXml(sheet.rows, sheet.printable),
     })),
   ]);
 }
@@ -421,7 +427,7 @@ export async function handleAttendanceExport(req,res,url,user) {
     };
     const classRows=[['ADSSU ROTC — CLASS RECORD'],['Training formation: '+session.title+' | Date: '+String(session.session_date).slice(0,10)],['No.','Student ID','Cadet Name','Course / Year','QR Time Recorded','IN Time','OUT Time','Status','Platoon']];
     exported.records.forEach((r,i)=>classRows.push([i+1,r.student_id,r.cadet_name,[r.course,r.year_level].filter(Boolean).join(' / '),r.qr_time,r.time_in,r.time_out,r.export_status,r.platoon_name]));
-    const sheets=[{name:'Class Record',rows:classRows},...exported.groups.map(g=>({name:g.name,rows:makePrintRows(g)}))];
+    const sheets=[{name:'Class Record',rows:classRows},...exported.groups.map(g=>({name:g.name,rows:makePrintRows(g),printable:true}))];
     const eventResult=await query(
       "SELECT c.cadet_number AS student_id,c.first_name,c.last_name,e.event_type,"+
       "TO_CHAR(e.occurred_at AT TIME ZONE 'Asia/Manila','HH12:MI AM') AS recorded_at,"+
