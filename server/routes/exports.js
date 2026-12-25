@@ -378,35 +378,50 @@ export async function handleAttendanceExport(req,res,url,user) {
   const path=url.pathname.split('/').pop();
 
   if(path==='attendance-export-data.php'){
-    return {success:true,data:exported.rows.map(row=>({
-      number:row[0],student_id:row[1],name:row[2],platoon_name:row[3],
-      formation_name:row[4],status:row[5],time_in:row[6],time_out:row[7],
-    })),session};
+    return {success:true,data:exported.records,groups:exported.groups,session};
   }
   if(path==='attendance-export.php' || path==='attendance-export-docx.php'){
     const filename='ROTC-Formation-Attendance.docx';
-    const content=createDocx('FORMATION ATTENDANCE SHEET',subtitle,exported.rows);
+    const content=createFormationDocx(session,exported.groups);
     return {__download:{filename,contentType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',content}};
   }
   if(path==='attendance-export-xls.php'){
-    const headers=['No.','Student ID','Cadet Name','Platoon','Formation','Status','IN','OUT'];
+    const headers=['No.','Student ID','Cadet Name','Course / Year','QR Time Recorded','IN Time','OUT Time','Status'];
     const escape=xmlEscape;
-    const head='<tr>'+headers.map(value=>'<th>'+escape(value)+'</th>').join('')+'</tr>';
-    const body=exported.rows.map(row=>'<tr>'+row.map(value=>'<td>'+escape(spreadsheetSafe(value))+'</td>').join('')+'</tr>').join('');
-    const html='<html><head><meta charset="utf-8"></head><body><h2>ADSSU ROTC Unit</h2><h3>Formation Attendance Sheet</h3><p>'+
-      escape(subtitle)+'</p><table border="1"><thead>'+head+'</thead><tbody>'+body+'</tbody></table></body></html>';
+    const sections=exported.groups.map(group=>{
+      const rows=group.rows.map((r,i)=>'<tr>'+[
+        i+1,r.student_id,r.cadet_name,[r.course,r.year_level].filter(Boolean).join(' / '),
+        r.qr_time,r.time_in,r.time_out,r.export_status,
+      ].map(v=>'<td>'+escape(spreadsheetSafe(v))+'</td>').join('')+'</tr>').join('');
+      const head='<tr>'+headers.map(v=>'<th>'+escape(v)+'</th>').join('')+'</tr>';
+      return '<h2>'+escape(String(group.name).toUpperCase()+(String(group.name).toUpperCase().includes('PLATOON')?'':' PLATOON'))+'</h2><table><thead>'+head+'</thead><tbody>'+rows+'</tbody></table>';
+    }).join('<div class="page-break"></div>');
+    const html='<html><head><meta charset="utf-8"><style>@page{size:landscape;margin:.35in}body{font-family:Arial,sans-serif;color:#111}h1,h2,p{text-align:center}h1{color:#203D67;font-size:16pt}h2{color:#203D67;text-align:left;font-size:13pt;margin-top:16px}table{border-collapse:collapse;width:100%;font-size:9pt}th{background:#203D67;color:#fff}th,td{border:1px solid #555;padding:5px;text-align:center}td:nth-child(3){text-align:left}.page-break{page-break-before:always}.meta{border:1px solid #777;padding:8px}</style></head><body><h1>AGUSAN DEL SUR STATE UNIVERSITY</h1><p>DEPARTMENT OF MILITARY SCIENCE AND TACTICS<br><b>ADSSU ROTC UNIT</b><br>San Francisco, Agusan del Sur</p><h1>ADSSU ROTC</h1><h2 style="text-align:center">TRAINING FORMATION ATTENDANCE SHEET</h2><p class="meta">Training formation: '+escape(session.title)+' | Date: '+escape(String(session.session_date).slice(0,10))+' | Time: '+escape(localTime(session.starts_at)+' - '+localTime(session.ends_at))+'<br>Location: '+escape(session.location||'Not specified')+' | Export scope: All eligible platoons</p>'+sections+'</body></html>';
     return {__download:{filename:'ADSSU-ROTC-Formation-Attendance.xls',contentType:'application/vnd.ms-excel; charset=utf-8',content:String.fromCharCode(0xfeff)+html}};
   }
   if(path==='attendance-export-workbook.php'){
-    const headers=['No.','Student ID','Cadet Name','Platoon','Formation','Status','IN','OUT'];
-    const grouped=new Map();
-    for (const row of exported.rows) {
-      const platoon=String(row[3] || 'Unassigned');
-      if(!grouped.has(platoon)) grouped.set(platoon,[]);
-      grouped.get(platoon).push(row);
-    }
-    const sheets=[{name:'Class Record',rows:[headers,...exported.rows]}];
-    for(const [platoon,rows] of grouped.entries()) sheets.push({name:platoon,rows:[headers,...rows]});
+    const makePrintRows=(group)=>{
+      const counts={Present:0,Late:0,Absent:0,Excused:0,'Not Recorded':0};
+      for(const r of group.rows) if(Object.hasOwn(counts,r.export_status)) counts[r.export_status]++;
+      const rows=[
+        ['AGUSAN DEL SUR STATE UNIVERSITY'],
+        ['DEPARTMENT OF MILITARY SCIENCE AND TACTICS'],
+        ['ADSSU ROTC UNIT | San Francisco, Agusan del Sur'],
+        ['ADSSU ROTC'],
+        ['TRAINING FORMATION ATTENDANCE SHEET'],
+        ['Training formation: '+session.title+' | Date: '+String(session.session_date).slice(0,10)+' | Time: '+localTime(session.starts_at)+' - '+localTime(session.ends_at)],
+        ['Location: '+(session.location||'Not specified')+' | Export scope: All eligible platoons'],
+        [String(group.name).toUpperCase()+(String(group.name).toUpperCase().includes('PLATOON')?'':' PLATOON')],
+        ['No.','Student ID','Cadet Name','Course / Year','QR Time Recorded','IN Time','OUT Time','Status'],
+      ];
+      group.rows.forEach((r,i)=>rows.push([i+1,r.student_id,r.cadet_name,[r.course,r.year_level].filter(Boolean).join(' / '),r.qr_time,r.time_in,r.time_out,r.export_status]));
+      rows.push(['Total Cadets: '+group.rows.length+' | Present: '+counts.Present+' | Late: '+counts.Late+' | Absent: '+counts.Absent+' | Excused: '+counts.Excused+' | Not Recorded: '+counts['Not Recorded']]);
+      rows.push(['Prepared by: __________________________________________','','','','Checked by: __________________________________________']);
+      return rows;
+    };
+    const classRows=[['ADSSU ROTC — CLASS RECORD'],['Training formation: '+session.title+' | Date: '+String(session.session_date).slice(0,10)],['No.','Student ID','Cadet Name','Course / Year','QR Time Recorded','IN Time','OUT Time','Status','Platoon']];
+    exported.records.forEach((r,i)=>classRows.push([i+1,r.student_id,r.cadet_name,[r.course,r.year_level].filter(Boolean).join(' / '),r.qr_time,r.time_in,r.time_out,r.export_status,r.platoon_name]));
+    const sheets=[{name:'Class Record',rows:classRows},...exported.groups.map(g=>({name:g.name,rows:makePrintRows(g)}))];
     const eventResult=await query(
       "SELECT c.cadet_number AS student_id,c.first_name,c.last_name,e.event_type,"+
       "TO_CHAR(e.occurred_at AT TIME ZONE 'Asia/Manila','HH12:MI AM') AS recorded_at,"+
@@ -416,15 +431,8 @@ export async function handleAttendanceExport(req,res,url,user) {
       "LEFT JOIN users u ON u.id=e.officer_id "+
       "LEFT JOIN session_roster sr ON sr.session_id=e.session_id AND sr.cadet_id=e.cadet_id "+
       "LEFT JOIN platoons p ON p.id=sr.platoon_id_at_session "+
-      "WHERE e.session_id=$1 ORDER BY e.occurred_at,e.id",
-      [sessionId],
-    );
-    const logHeaders=['Student ID','Cadet Name','Event','Recorded At','Source','Officer','Platoon'];
-    const logRows=eventResult.rows.map(row=>[
-      row.student_id,[row.first_name,row.last_name].filter(Boolean).join(' '),
-      row.event_type,row.recorded_at,row.source,row.officer_name,row.platoon_name,
-    ]);
-    sheets.push({name:'IN OUT Log',rows:[logHeaders,...logRows]});
+      "WHERE e.session_id=$1 ORDER BY e.occurred_at,e.id",[sessionId]);
+    sheets.push({name:'IN OUT Log',rows:[['Student ID','Cadet Name','Event','Recorded At','Source','Officer','Platoon'],...eventResult.rows.map(r=>[r.student_id,[r.first_name,r.last_name].filter(Boolean).join(' '),r.event_type,r.recorded_at,r.source,r.officer_name,r.platoon_name])]});
     const content=createXlsx(sheets);
     return {__download:{filename:'ADSSU-ROTC-Formation-Attendance.xlsx',contentType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',content}};
   }
