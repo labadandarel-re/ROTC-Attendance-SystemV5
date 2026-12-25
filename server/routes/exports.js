@@ -1,4 +1,5 @@
 import { deflateRawSync } from 'node:zlib';
+import { readFileSync } from 'node:fs';
 import { query } from '../db.js';
 import { ApiError, safeInteger, statusLabel } from '../http.js';
 import { requireRole } from '../sessions.js';
@@ -62,7 +63,7 @@ function zipFiles(entries) {
 
   for (const entry of entries) {
     const name = Buffer.from(entry.name, 'utf8');
-    const raw = Buffer.from(entry.content, 'utf8');
+    const raw = Buffer.isBuffer(entry.content) ? entry.content : Buffer.from(entry.content, 'utf8');
     const packed = deflateRawSync(raw, { level: 9 });
     const crc = crc32(raw);
 
@@ -116,71 +117,107 @@ function zipFiles(entries) {
   return Buffer.concat([...local, centralBuffer, end]);
 }
 
-function wordParagraph(value, style = '') {
-  const pPr = style ? '<w:pPr><w:pStyle w:val="' + style + '"/></w:pPr>' : '';
-  return '<w:p>' + pPr + '<w:r><w:t xml:space="preserve">' + xmlEscape(value) + '</w:t></w:r></w:p>';
+
+function docxRun(value, { bold = false, size = 18, color = '111111', italic = false } = {}) {
+  return '<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial"/>' +
+    (bold ? '<w:b/><w:bCs/>' : '') + (italic ? '<w:i/>' : '') +
+    '<w:color w:val="' + color + '"/><w:sz w:val="' + size + '"/><w:szCs w:val="' + size + '"/></w:rPr>' +
+    '<w:t xml:space="preserve">' + xmlEscape(value) + '</w:t></w:r>';
 }
-function wordCell(value, heading = false) {
-  const fill = heading ? '<w:shd w:fill="E7EBDD"/>' : '';
-  const bold = heading ? '<w:b/>' : '';
-  return '<w:tc><w:tcPr><w:tcW w:w="1500" w:type="dxa"/>' + fill +
-    '<w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:spacing w:after="0"/></w:pPr>' +
-    '<w:r><w:rPr>' + bold + '<w:sz w:val="18"/></w:rPr><w:t xml:space="preserve">' +
-    xmlEscape(value) + '</w:t></w:r></w:p></w:tc>';
+function docxPara(value, { align = 'left', bold = false, size = 18, color = '111111', before = 0, after = 0, italic = false, keepNext = false } = {}) {
+  return '<w:p><w:pPr><w:jc w:val="' + align + '"/><w:spacing w:before="' + before + '" w:after="' + after + '" w:line="230" w:lineRule="auto"/>' +
+    (keepNext ? '<w:keepNext/>' : '') + '</w:pPr>' + docxRun(value, { bold, size, color, italic }) + '</w:p>';
 }
-export function createDocx(title, subtitle, rows) {
-  const headers = ['No.','Student ID','Cadet Name','Platoon','Formation','Status','IN','OUT'];
-  const tableRows = [headers, ...rows].map((row, index) => {
-    const cells = row.map(value => wordCell(value, index === 0)).join('');
-    const header = index === 0 ? '<w:trPr><w:tblHeader/></w:trPr>' : '';
-    return '<w:tr>' + header + cells + '</w:tr>';
-  }).join('');
-  const table = '<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/>' +
-    '<w:tblBorders><w:top w:val="single" w:sz="4" w:color="808080"/>' +
-    '<w:left w:val="single" w:sz="4" w:color="808080"/>' +
-    '<w:bottom w:val="single" w:sz="4" w:color="808080"/>' +
-    '<w:right w:val="single" w:sz="4" w:color="808080"/>' +
-    '<w:insideH w:val="single" w:sz="4" w:color="B0B0B0"/>' +
-    '<w:insideV w:val="single" w:sz="4" w:color="B0B0B0"/></w:tblBorders></w:tblPr>' +
-    '<w:tblGrid><w:gridCol w:w="500"/><w:gridCol w:w="1000"/><w:gridCol w:w="1700"/>' +
-    '<w:gridCol w:w="1000"/><w:gridCol w:w="1000"/><w:gridCol w:w="900"/>' +
-    '<w:gridCol w:w="900"/><w:gridCol w:w="900"/></w:tblGrid>' + tableRows + '</w:tbl>';
-  const documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
-    '<w:body>' + wordParagraph('AGUSAN DEL SUR STATE UNIVERSITY ROTC UNIT','Title') +
-    wordParagraph(title,'Heading1') + wordParagraph(subtitle) +
-    wordParagraph('Prepared from the saved training-session roster. Attendance history is preserved.') +
-    table + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720"/></w:sectPr>' +
-    '</w:body></w:document>';
-  const styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-    '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
-    '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/>' +
-    '<w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:sz w:val="20"/></w:rPr></w:style>' +
-    '<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/>' +
-    '<w:rPr><w:b/><w:sz w:val="28"/></w:rPr></w:style>' +
-    '<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/>' +
-    '<w:rPr><w:b/><w:sz w:val="24"/></w:rPr></w:style></w:styles>';
-  const types = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
-    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
-    '<Default Extension="xml" ContentType="application/xml"/>' +
-    '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
-    '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>' +
-    '</Types>';
-  const rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
-    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>' +
-    '</Relationships>';
-  const docRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
-    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
-    '</Relationships>';
+function docxCell(value, width, { fill = '', color = '111111', bold = false, align = 'center', size = 17, gridSpan = 0 } = {}) {
+  const shade = fill ? '<w:shd w:val="clear" w:color="auto" w:fill="' + fill + '"/>' : '';
+  const span = gridSpan ? '<w:gridSpan w:val="' + gridSpan + '"/>' : '';
+  return '<w:tc><w:tcPr><w:tcW w:w="' + width + '" w:type="dxa"/>' + shade + span +
+    '<w:vAlign w:val="center"/><w:tcMar><w:top w:w="45" w:type="dxa"/><w:left w:w="45" w:type="dxa"/><w:bottom w:w="45" w:type="dxa"/><w:right w:w="45" w:type="dxa"/></w:tcMar></w:tcPr>' +
+    docxPara(value, { align, bold, size, color }) + '</w:tc>';
+}
+function docxTable(widths, rows, { borders = true } = {}) {
+  const total = widths.reduce((a,b)=>a+b,0);
+  const edge = borders
+    ? '<w:tblBorders><w:top w:val="single" w:sz="4" w:color="555555"/><w:left w:val="single" w:sz="4" w:color="555555"/><w:bottom w:val="single" w:sz="4" w:color="555555"/><w:right w:val="single" w:sz="4" w:color="555555"/><w:insideH w:val="single" w:sz="4" w:color="555555"/><w:insideV w:val="single" w:sz="4" w:color="555555"/></w:tblBorders>'
+    : '<w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders>';
+  const grid = '<w:tblGrid>' + widths.map(w=>'<w:gridCol w:w="'+w+'"/>').join('') + '</w:tblGrid>';
+  const body = rows.map((row,index) => '<w:tr><w:trPr><w:cantSplit/>' + (index===0 && row.header?'<w:tblHeader w:val="true"/>':'') + '</w:trPr>' +
+    row.cells.map((cell,i)=>docxCell(cell.value,widths[i]||1000,cell)).join('') + '</w:tr>').join('');
+  return '<w:tbl><w:tblPr><w:tblW w:w="'+total+'" w:type="dxa"/><w:tblLayout w:type="fixed"/>'+edge+'</w:tblPr>'+grid+body+'</w:tbl>';
+}
+function docxLogoParagraph() {
+  return '<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">' +
+    '<wp:extent cx="868680" cy="868680"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:docPr id="1" name="ADSSU ROTC Unit Seal"/>' +
+    '<wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
+    '<pic:pic><pic:nvPicPr><pic:cNvPr id="0" name="adssu-rotc-logo-export.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdLogo"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>' +
+    '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="868680" cy="868680"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
+}
+function docxFormationPage(schedule, group, pageIndex) {
+  const navy = '203D67';
+  const date = String(schedule.session_date || '').slice(0,10);
+  const start = localTime(schedule.starts_at) || String(schedule.start_time || '').slice(0,5);
+  const end = localTime(schedule.ends_at) || String(schedule.end_time || '').slice(0,5);
+  const timeRange = (start || end) ? [start,end].filter(Boolean).join(' - ') : 'Not specified';
+  const rows = group.rows || [];
+  const counts = { Present:0, Late:0, Absent:0, Excused:0, 'Not Recorded':0, 'Not Scheduled':0 };
+  for (const row of rows) if (Object.hasOwn(counts,row.export_status)) counts[row.export_status]++;
+  let body = '';
+  const header = [[
+    {value:'',align:'center'}, {value:'',align:'left'},
+  ]];
+  const headerTable = '<w:tbl><w:tblPr><w:tblW w:w="14832" w:type="dxa"/><w:tblLayout w:type="fixed"/>' +
+    '<w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders></w:tblPr>' +
+    '<w:tblGrid><w:gridCol w:w="1750"/><w:gridCol w:w="13082"/></w:tblGrid><w:tr>' +
+    '<w:tc><w:tcPr><w:tcW w:w="1750" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>'+docxLogoParagraph()+'</w:tc>' +
+    '<w:tc><w:tcPr><w:tcW w:w="13082" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>' +
+    docxPara('AGUSAN DEL SUR STATE UNIVERSITY',{bold:true,size:32}) +
+    docxPara('DEPARTMENT OF MILITARY SCIENCE AND TACTICS',{size:22}) +
+    docxPara('ADSSU ROTC UNIT',{bold:true,size:22}) +
+    docxPara('San Francisco, Agusan del Sur',{size:20}) +
+    '</w:tc></w:tr></w:tbl>';
+  body += headerTable;
+  body += docxPara('ADSSU ROTC',{align:'center',bold:true,size:32,color:navy,after:0});
+  body += docxPara('TRAINING FORMATION ATTENDANCE SHEET',{align:'center',bold:true,size:28,after:55});
+  body += docxTable([14832],[{cells:[{value:'Training formation: '+(schedule.title||'Training Formation')+'  |  Date: '+date+'  |  Time: '+timeRange,align:'center',bold:true,size:18}]} ,
+    {cells:[{value:'Location: '+(schedule.location||'Not specified')+'  |  Export scope: All eligible platoons; each saved platoon roster is shown separately',align:'center',italic:true,size:18}]}]);
+  body += docxPara(String(group.name||'UNASSIGNED').toUpperCase()+(String(group.name||'').toUpperCase().includes('PLATOON')?'':' PLATOON'),{bold:true,size:20,color:navy,before:65,after:55,keepNext:true});
+  const headers=['No.','Student ID','Cadet Name','Course / Year','QR Time Recorded','IN Time','OUT Time','Status'];
+  const widths=[740,1900,2900,1850,1950,1800,1800,1892];
+  const tableRows=[{header:true,cells:headers.map(value=>({value,fill:navy,color:'FFFFFF',bold:true,size:17}))}];
+  rows.forEach((r,i)=>{
+    const courseYear=[r.course,r.year_level].filter(v=>String(v??'').trim()).join(' / ');
+    const name=[r.last_name,r.first_name,r.middle_name].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ', $1');
+    tableRows.push({cells:[
+      {value:String(i+1)},{value:r.student_id||''},{value:r.cadet_name||name,align:'left'},
+      {value:courseYear},{value:r.qr_time||''},{value:r.time_in||''},{value:r.time_out||''},
+      {value:r.export_status||'Not Recorded',bold:true,color:r.export_status==='Present'?'27633E':(r.export_status==='Late'||r.export_status==='Absent'?'8C3535':'111111')},
+    ]});
+  });
+  if (!rows.length) tableRows.push({cells:[{value:'No cadets are currently assigned to this platoon.',gridSpan:8,align:'center'}]});
+  body += docxTable(widths,tableRows);
+  body += docxPara('Total Cadets: '+rows.length+'   |   Present: '+counts.Present+'   |   Late: '+counts.Late+'   |   Absent: '+counts.Absent+'   |   Excused: '+counts.Excused+'   |   Not Recorded: '+counts['Not Recorded'],{bold:true,size:18,color:'182B40',before:70,after:75});
+  body += docxTable([7416,7416],[{cells:[
+    {value:'Prepared by: __________________________________________',align:'left',size:19},
+    {value:'Checked by: __________________________________________',align:'left',size:19},
+  ]}],{borders:false});
+  if (pageIndex > 0) body = '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' + body;
+  return body;
+}
+export function createFormationDocx(schedule, groups) {
+  const logo = readFileSync(new URL('../../rotc/adssu-rotc-logo-export.png', import.meta.url));
+  const pages = (groups.length ? groups : [{name:'No Cadets in Saved Roster',rows:[]}])
+    .map((group,index)=>docxFormationPage(schedule,group,index)).join('');
+  const documentXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
+    '<w:body>'+pages+'<w:sectPr><w:pgSz w:w="15840" w:h="12240" w:orient="landscape"/><w:pgMar w:top="480" w:right="504" w:bottom="480" w:left="504" w:header="240" w:footer="240" w:gutter="0"/></w:sectPr></w:body></w:document>';
+  const styles='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:sz w:val="20"/></w:rPr></w:rPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>';
+  const types='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>';
+  const rootRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';
+  const docRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rIdLogo" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/adssu-rotc-logo-export.png"/></Relationships>';
   return zipFiles([
-    {name:'[Content_Types].xml',content:types},
-    {name:'_rels/.rels',content:rels},
-    {name:'word/document.xml',content:documentXml},
-    {name:'word/styles.xml',content:styles},
-    {name:'word/_rels/document.xml.rels',content:docRels},
+    {name:'[Content_Types].xml',content:types},{name:'_rels/.rels',content:rootRels},
+    {name:'word/document.xml',content:documentXml},{name:'word/styles.xml',content:styles},
+    {name:'word/_rels/document.xml.rels',content:docRels},{name:'word/media/adssu-rotc-logo-export.png',content:logo},
   ]);
 }
 
