@@ -19,6 +19,7 @@ const CorrectionRequests = lazy(() => import('./components/CorrectionRequests.js
 const Reports = lazy(() => import('./components/Reports.jsx'));
 const SystemTools = lazy(() => import('./components/SystemTools.jsx'));
 const AttendanceOfficers = lazy(() => import('./components/AttendanceOfficers.jsx'));
+const EarlyDepartureRequests = lazy(() => import('./components/EarlyDepartureRequests.jsx'));
 
 const logoUrl = `${import.meta.env.BASE_URL}adssu-rotc-logo.webp`;
 
@@ -27,6 +28,7 @@ const adminNav = [
     { id: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
     { id: 'scan', label: 'QR attendance', icon: 'scan' },
     { id: 'records', label: 'Attendance records', icon: 'clipboard' },
+    { id: 'early-departure', label: 'Early departure', icon: 'clock' },
   ] },
   { label: 'Unit', items: [
     { id: 'cadets', label: 'Cadets', icon: 'users' },
@@ -49,6 +51,7 @@ const adminNav = [
 const officerNav = [
   { label: 'Attendance duty', items: [
     { id: 'scan', label: 'QR attendance', icon: 'scan' },
+    { id: 'early-departure', label: 'Early departure requests', icon: 'clock' },
   ] },
   { label: 'Account', items: [
     { id: 'account', label: 'Account security', icon: 'shield' },
@@ -59,6 +62,7 @@ const cadetNav = [
     { id: 'profile', label: 'My profile and QR', icon: 'user' },
     { id: 'schedule', label: 'Training schedule', icon: 'calendar' },
     { id: 'attendance', label: 'My attendance', icon: 'activity' },
+    { id: 'early-departure', label: 'Early departure', icon: 'clock' },
     { id: 'announcements', label: 'Announcements', icon: 'mail' },
     { id: 'corrections', label: 'Correction requests', icon: 'flag' },
   ] },
@@ -99,10 +103,20 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (user && !user.offline_local) saveOfflineIdentity(user).catch(() => {});
+    if (user && !user.offline_local && user.role==='attendance_officer' && user.platoon_id) saveOfflineIdentity(user).catch(() => {});
   }, [user]);
 
   const notify = useCallback((type, text) => setNotice({ type, text }), []);
+
+  useEffect(() => {
+    if (!user || user.offline_local) return undefined;
+    const heartbeat=()=>{if(document.visibilityState==='visible')api('auth.php?action=activity').catch(()=>{});};
+    const onVisibility=()=>{if(document.visibilityState==='visible')heartbeat();};
+    heartbeat();
+    const timer=window.setInterval(heartbeat,60_000);
+    document.addEventListener('visibilitychange',onVisibility);
+    return ()=>{window.clearInterval(timer);document.removeEventListener('visibilitychange',onVisibility);};
+  },[user?.user_id,user?.offline_local]);
 
   const checkDb = useCallback(async () => {
     setDb({ checking: true, ok: false, message: '' });
@@ -126,7 +140,10 @@ export default function App() {
       // A server-side authentication rejection must never fall back to cached
       // identity. Keep pending attendance records, but require a fresh login.
       if ([401, 403].includes(Number(error?.status))) {
+        const previousOfflineUser=await readOfflineIdentity().catch(()=>null);
+        if(previousOfflineUser?.user_id)await clearOfflineRosterCache(previousOfflineUser.user_id).catch(()=>{});
         await clearOfflineIdentity().catch(() => {});
+        if('caches' in window)await caches.delete(OFFLINE_PHOTO_CACHE).catch(()=>{});
         setUser(null);
         return;
       }
@@ -212,7 +229,7 @@ export default function App() {
   async function logout() {
     if (!user?.offline_local) await api('auth.php?action=logout', 'POST').catch(() => {});
     await clearOfflineIdentity().catch(() => {});
-    await clearOfflineRosterCache().catch(() => {});
+    await clearOfflineRosterCache(user?.user_id).catch(() => {});
     if ('caches' in window) await caches.delete(OFFLINE_PHOTO_CACHE).catch(() => {});
     setMenuOpen(false);
     setUser(null);
@@ -318,7 +335,7 @@ export default function App() {
                   aria-current={view === item.id ? 'page' : undefined}
                   onClick={() => go(item.id)}
                 >
-                  <Icon name={item.icon} size={18} weight={view === item.id ? 'fill' : 'regular'} />
+                  <Icon name={item.icon} size={18} />
                   <span>{item.label}</span>
                 </button>
               ))}
@@ -329,7 +346,7 @@ export default function App() {
         <div className="sidebar-foot">
           <div className="who">
             <p className="who-name">{user.name}</p>
-            <p className="who-role">{user.role === 'admin' ? 'Admin / S1 Personnel' : user.role === 'attendance_officer' ? `Attendance Officer · ${user.station_name || 'Station not assigned'}` : 'Cadet account'}</p>
+            <p className="who-role">{user.role === 'admin' ? 'Admin / S1 Personnel' : user.role === 'attendance_officer' ? `Attendance Officer · ${user.platoon_name || 'Pending platoon assignment'}` : 'Cadet account'}</p>
           </div>
           <p className={`db-state ${db.ok ? 'is-online' : 'is-offline'}`} title={db.message}>
             <span className="db-dot" aria-hidden="true" />
@@ -361,7 +378,7 @@ export default function App() {
           ) : user.role === 'admin' || user.role === 'attendance_officer' ? (
             <>
               {view === 'dashboard' && user.role === 'admin' && <Dashboard {...props} />}
-              {view === 'scan' && <Scanner {...props} canManageCadets={user.role === 'admin'} attendanceOfficer={user.role === 'attendance_officer'} stationName={user.station_name} offlineOfficerId={user.user_id} />}
+              {user.role==='attendance_officer'&&(!user.platoon_id||user.platoon_is_active===false)&&!user.must_change_password ? <section className='panel pending-platoon-panel' role='status'><div className='panel-body'><div className='scan-verification-icon'><Icon name='shield' size={24}/></div><h2>Pending or inactive platoon assignment</h2><p>Your Attendance Officer account has no active platoon assignment. QR attendance, rosters, photo access, and synchronization remain unavailable until Admin / S1 assigns or reactivates your platoon.</p><p className='field-help'>Your account is signed in, but no unrestricted platoon access is permitted.</p></div></section> : <>{view === 'scan' && <Scanner {...props} canManageCadets={user.role === 'admin'} attendanceOfficer={user.role === 'attendance_officer'} platoonName={user.platoon_name} offlineOfficerId={user.user_id} />}</>}
               {view === 'records' && user.role === 'admin' && <Records {...props} />}
               {view === 'cadets' && user.role === 'admin' && <Cadets {...props} />}
               {view === 'officers' && user.role === 'admin' && <AttendanceOfficers {...props} />}
@@ -369,9 +386,10 @@ export default function App() {
               {view === 'schedules' && user.role === 'admin' && <Schedules {...props} />}
               {view === 'announcements' && user.role === 'admin' && <Announcements {...props} />}
               {view === 'corrections' && user.role === 'admin' && <CorrectionRequests {...props} role="admin" />}
+              {view === 'early-departure' && (user.role === 'admin' || user.role === 'attendance_officer') && <EarlyDepartureRequests {...props} role={user.role} />}
               {view === 'reports' && user.role === 'admin' && <Reports {...props} />}
               {view === 'system' && user.role === 'admin' && <SystemTools {...props} />}
-              {user.role === 'attendance_officer' && !['scan','account'].includes(view) && <Scanner {...props} attendanceOfficer stationName={user.station_name} offlineOfficerId={user.user_id} />}
+              {user.role === 'attendance_officer' && user.platoon_id && user.platoon_is_active!==false && !['scan','account','early-departure'].includes(view) && <Scanner {...props} attendanceOfficer platoonName={user.platoon_name} offlineOfficerId={user.user_id} />}
             </>
           ) : (
             <CadetPortal view={view} {...props} />

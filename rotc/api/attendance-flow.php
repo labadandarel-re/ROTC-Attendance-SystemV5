@@ -1,7 +1,7 @@
 <?php
 /**
  * Pure attendance direction resolver shared by the API and CLI tests.
- * It guarantees a valid sequence: IN -> OUT -> IN -> OUT.
+ * It guarantees exactly one IN followed by one OUT per session.
  */
 class AttendanceTransitionException extends RuntimeException {
     public $httpStatus;
@@ -18,15 +18,18 @@ function resolve_attendance_direction($lastType, $requested) {
     if (in_array($requested, ['PRESENT', 'LATE', ''], true)) $requested = 'AUTO';
 
     $lastType = strtoupper(trim((string)$lastType));
+    if ($lastType === 'OUT') {
+        throw new AttendanceTransitionException('Time In and Time Out are already complete for this training session. Further scans are not allowed.', 409);
+    }
     if ($requested === 'AUTO') return $lastType === 'IN' ? 'OUT' : 'IN';
     if (!in_array($requested, ['IN', 'OUT'], true)) {
         throw new AttendanceTransitionException('Invalid attendance action. Choose IN, OUT, or automatic.', 400);
     }
     if ($requested === 'IN' && $lastType === 'IN') {
-        throw new AttendanceTransitionException('This cadet is already checked IN. Record OUT before another IN.', 409);
+        throw new AttendanceTransitionException('Time In is already recorded for this training session.', 409);
     }
     if ($requested === 'OUT' && $lastType !== 'IN') {
-        throw new AttendanceTransitionException('This cadet must be checked IN before recording OUT.', 409);
+        throw new AttendanceTransitionException('This cadet must record Time In before Time Out.', 409);
     }
     return $requested;
 }

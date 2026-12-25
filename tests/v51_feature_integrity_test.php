@@ -20,7 +20,7 @@ $ui = $read('source-react/src/components/Cadets.jsx');
 foreach (['Import Excel / Word','Excel template','Word template','Middle initial','bulk-import','importErrors','import-error-list'] as $expected) {
     if (strpos($ui, $expected) === false) { fwrite(STDERR, "FAIL: Cadets UI is missing {$expected}.\n"); exit(1); }
 }
-foreach (['ADSSU-ROTC-Cadet-Import-Template-v5.3.xlsx','ADSSU-ROTC-Cadet-Import-Template-v5.3.docx'] as $template) {
+foreach (['ADSSU-ROTC-Cadet-Import-Template.xlsx','ADSSU-ROTC-Cadet-Import-Template.docx'] as $template) {
     if (strpos($ui, $template) === false || !is_file($root . '/source-react/public/templates/' . $template)) { fwrite(STDERR, "FAIL: Cadets template link is missing or unresolved: {$template}.\n"); exit(1); }
 }
 foreach (['rotc/api/officers.php','rotc/api/dashboard.php','rotc/api/attendance.php','rotc/api/cadets.php','rotc/api/schedules.php','rotc/api/reports.php'] as $endpoint) {
@@ -48,4 +48,15 @@ $apiJs = $read('source-react/src/api.js');
 if (strpos($apiJs, 'refreshCsrfToken') === false || strpos($apiJs, 'csrfExpired') === false) {
     fwrite(STDERR, "FAIL: API CSRF retry support is missing.\n"); exit(1);
 }
+$nodeAuth = $read('server/routes/auth.js');
+if (strpos($nodeAuth, 'Incorrect username or password.') === false || strpos($nodeAuth, 'legacy PHP system') !== false) { fwrite(STDERR, "FAIL: login error must use the concise credential message.\n"); exit(1); }
+$passwords = $read('server/passwords.js');
+if (strpos($passwords, 'TEMPORARY_PASSWORD_ALPHABET') === false || strpos($passwords, 'length: 10') === false) { fwrite(STDERR, "FAIL: temporary credentials must use the short easy-entry format.\n"); exit(1); }
+$qrUi = $read('source-react/src/components/QRCode.jsx');
+if (strpos($qrUi, 'displayLabel') === false || strpos($qrUi, 'makeQR(value)') === false) { fwrite(STDERR, "FAIL: QR label must not replace the signed QR payload.\n"); exit(1); }
+$idCss = $read('source-react/src/index.css');
+if (strpos($idCss, '.id-card-modal-backdrop') === false || strpos($idCss, 'overflow-y: auto') === false || strpos($idCss, '-webkit-overflow-scrolling: touch') === false) { fwrite(STDERR, "FAIL: mobile ID-card scrolling styles are missing.\n"); exit(1); }
+$dashboard = $read('source-react/src/components/Dashboard.jsx');
+$dashboardApi = $read('server/routes/dashboard.js');
+if (strpos($dashboard, 'dashboard-online-pill') === false || strpos($dashboardApi, 'AS online_users') === false || strpos($dashboardApi, "INTERVAL '5 minutes'") === false) { fwrite(STDERR, "FAIL: active-user aggregate count is missing or not time-bounded.\n"); exit(1); }
 echo "V5.3 feature integrity tests passed (V3 API, no known legacy query references, Excel/Word import, Middle Initial, officer endpoint, CSRF recovery).\n";

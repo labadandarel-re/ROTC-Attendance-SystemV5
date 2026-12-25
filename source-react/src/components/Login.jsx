@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import ThemeToggle from './ThemeToggle.jsx';
 import Notice from './Notice.jsx';
@@ -24,6 +24,25 @@ export default function Login({ onLogin, theme, onToggleTheme, dbError }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [capsLockOn, setCapsLockOn] = useState(false);
+  const [activeCount,setActiveCount] = useState({status:'loading',value:null});
+
+  useEffect(()=>{
+    let mounted=true;
+    const refresh=async()=>{
+      if(document.visibilityState!=='visible')return;
+      try{
+        const result=await api('auth.php?action=active-count');
+        const count=Number(result.active_count);
+        if(mounted&&Number.isSafeInteger(count)&&count>=0)setActiveCount({status:'ready',value:count});
+        else if(mounted)setActiveCount({status:'unavailable',value:null});
+      }catch{if(mounted)setActiveCount({status:'unavailable',value:null});}
+    };
+    const onVisibility=()=>{if(document.visibilityState==='visible')refresh();};
+    refresh();
+    const timer=window.setInterval(refresh,30_000);
+    document.addEventListener('visibilitychange',onVisibility);
+    return()=>{mounted=false;window.clearInterval(timer);document.removeEventListener('visibilitychange',onVisibility);};
+  },[]);
 
 
   async function submit(event) {
@@ -162,6 +181,7 @@ export default function Login({ onLogin, theme, onToggleTheme, dbError }) {
             </p>
           </form>
           <p className="auth-security-caption"><Icon name="shield" size={14} /> Authorized use only. Sign in activity may be recorded for account security.</p>
+          <p className="auth-active-count" aria-live="polite">{activeCount.status==='loading'?'Checking active accounts…':activeCount.status==='unavailable'?'Active accounts: Unavailable':`${activeCount.value} active in the last 5 minutes`}</p>
         </TacticalCard>
       </main>
     </div>

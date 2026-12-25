@@ -1,0 +1,203 @@
+/* V5 final review overrides: responsive typography, restrained navigation, accessible green states. */
+:root { --v5-green-light:#14532d; --v5-green-soft:#dcfce7; --v5-green-dark:#39ff88; --v5-dark-surface:#101b12; }
+
+/* Active navigation: no colored side strip and no indicator dot. */
+.shell.tac .nav-item[aria-current='page'] { border:0 !important; border-inline-start:0 !important; padding-inline-start:12px !important; border-radius:10px; background:var(--v5-green-soft) !important; color:var(--v5-green-light) !important; font-weight:800 !important; text-decoration:none !important; box-shadow:inset 0 0 0 1px rgba(20,83,45,.10); }
+.shell.tac .nav-item[aria-current='page'] svg { color:var(--v5-green-light) !important; stroke-width:2.5; }
+.shell.tac .nav-item[aria-current='page'] span { color:var(--v5-green-light) !important; text-decoration:none !important; font-weight:800 !important; }
+.shell.tac .nav-item[aria-current='page']::before,.shell.tac .nav-item[aria-current='page']::after { display:none !important; content:none !important; }
+html[data-theme='dark'] .shell.tac .nav-item[aria-current='page'] { color:#ecfff2 !important; background:rgba(57,255,136,.14) !important; box-shadow:inset 0 0 0 1px rgba(57,255,136,.24); }
+html[data-theme='dark'] .shell.tac .nav-item[aria-current='page'] span { color:#ecfff2 !important; }
+html[data-theme='dark'] .shell.tac .nav-item[aria-current='page'] svg { color:var(--v5-green-dark) !important; }
+
+/* Remove colored vertical accents from cards and notices while keeping normal outlines. */
+.announcement-card.is-unread,.announcement-preview.is-unread,.dashboard-announcement,.dashboard-welcome,.attendance-window,.scan-verification-guidance { border-left:0 !important; border-inline-start:0 !important; }
+.shell.tac .nav-item[aria-current='page'] { border-left:0 !important; border-inline-start:0 !important; }
+
+/* Green palette with accessible contrast in both themes. */
+html[data-theme='light'] .shell.tac { --brand:#14532d; --brand-hover:#0f4224; --brand-soft:#dcfce7; --accent:#14532d; --present:#166534; }
+html[data-theme='dark'] .shell.tac { --brand:#39ff88; --brand-hover:#75ffad; --brand-soft:#123d2a; --accent:#39ff88; --present:#75ffad; }
+html[data-theme='dark'] .shell.tac .btn-primary { color:#071b10; background:#39ff88; border-color:#39ff88; }
+html[data-theme='light'] .shell.tac .btn-primary { color:#ffffff; background:#14532d; border-color:#14532d; }
+
+/* The result panel floats above the scanner, can be dragged and minimized, and is viewport-clamped. */
+.tac-scanner-view .scan-verification { position:fixed !important; z-index:85 !important; top:clamp(72px,10vh,104px); right:clamp(8px,3vw,28px); left:auto; width:min(620px,calc(100vw - 24px)); max-width:calc(100vw - 16px); max-height:min(72vh,680px); overflow:auto; margin:0; border:1px solid var(--line-strong); border-radius:14px; background:var(--surface); box-shadow:0 16px 48px rgba(0,0,0,.24); }
+.tac-scanner-view .scan-verification-drag-handle { cursor:move; touch-action:none; user-select:none; }
+.tac-scanner-view .scan-verification.is-minimized { max-height:none; overflow:hidden; }
+.tac-scanner-view .scan-verification-session { margin:5px 0; color:var(--muted); font-size:12px; font-weight:700; }
+.scan-verification-code-wrong_platoon .scan-verification-kicker { color:var(--absent); }
+.pending-platoon-panel { max-width:760px; border-color:var(--line-strong); }
+.pending-platoon-panel h2 { margin:0 0 8px; font-size:20px; }
+.pending-platoon-panel p { margin-top:8px; }
+.auth-active-count { margin:10px 0 0; color:var(--muted); text-align:center; font-size:12px; font-weight:700; }
+
+/* Constrain application content and keep overflow inside data tables, not the page. */
+.shell.tac,.shell.tac .main,.shell.tac .page,.shell.tac .panel,.shell.tac .panel-body,.shell.tac .stack { min-width:0; max-width:100%; }
+.shell.tac .table-wrap,.shell.tac .tac-table-wrap { max-width:100%; overflow-x:auto; overscroll-behavior-inline:contain; }
+.shell.tac table { max-width:100%; }
+.shell.tac :is(h1,h2,h3,p,span,label,td,th,button) { overflow-wrap:anywhere; }
+
+@media (max-width:1023px) {
+  .shell.tac .page-head h1 { font-size:24px; line-height:1.2; }
+  .shell.tac .page-head { gap:12px; }
+  .tac-scanner-view .scan-verification { top:70px; right:12px; width:min(560px,calc(100vw - 24px)); max-height:70vh; }
+}
+@media (max-width:640px) {
+  .shell.tac .page-head h1 { font-size:23px !important; line-height:1.22 !important; }
+  .shell.tac .field > label,.shell.tac label { font-size:13px; line-height:1.35; }
+  .shell.tac .page-head p { font-size:14px; line-height:1.45; }
+  .shell.tac .panel-head h2,.shell.tac .title-2 { font-size:17px; line-height:1.3; }
+  .shell.tac .title-3 { font-size:16px; line-height:1.35; }
+  .shell.tac .title-4 { font-size:15px; line-height:1.35; }
+  .shell.tac :is(.body-3,.body-5,.body-6,p,li,td,th) { font-size:14px; line-height:1.45; }
+  .shell.tac :is(.caption-4,.caption-5,.field-help,.who-role) { font-size:12px; line-height:1.4; }
+  .shell.tac .btn { font-size:14px; min-height:42px; }
+  .shell.tac .btn-lg { font-size:16px; }
+  .shell.tac .table-wrap table { font-size:13px; }
+  .shell.tac .split.station { grid-template-columns:minmax(0,1fr); }
+  .shell.tac .page-head { align-items:flex-start; flex-direction:column; }
+  .shell.tac .page-actions { width:100%; flex-wrap:wrap; }
+  .tac-scanner-view .scan-verification { top:64px; left:8px; right:8px; width:auto; max-width:none; max-height:68vh; padding:10px; }
+  .tac-scanner-view .scan-verification-main { align-items:flex-start; gap:8px; }
+  .tac-scanner-view .scan-verification-meta { justify-content:flex-end; flex-wrap:wrap; margin-left:0; }
+  .tac-scanner-view .scan-verification-meta .btn { min-height:34px; padding:5px 8px; font-size:12px; }
+  .tac-scanner-view .scan-verification-copy > strong { font-size:16px; }
+  .tac-scanner-view .scan-verification-message { font-size:13px; }
+  .tac-scanner-view .scan-verification-drag-handle { cursor:grab; }
+}
+@media (max-width:380px) {
+  .shell.tac .page-head h1 { font-size:22px !important; }
+  .shell.tac .panel-body { padding:12px; }
+  .tac-scanner-view .scan-verification { left:6px; right:6px; width:auto; }
+}
+@media (orientation:landscape) and (max-width:900px) {
+  .tac-scanner-view .scan-verification { top:8px; max-height:calc(100dvh - 16px); width:min(520px,58vw); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .shell.tac *, .shell.tac *::before, .shell.tac *::after { scroll-behavior:auto !important; animation-duration:.01ms !important; transition-duration:.01ms !important; }
+}
+/* ID-card modal: keep the full form, history and both card sides vertically reachable on phones/tablets. */
+.shell.tac .id-card-modal-backdrop { align-items:flex-start !important; justify-content:center; overflow-x:hidden; overflow-y:auto !important; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding: max(8px,env(safe-area-inset-top)) 8px max(8px,env(safe-area-inset-bottom)); }
+.shell.tac .id-card-modal { min-height:0; max-height:calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-x:hidden !important; overflow-y:auto !important; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; touch-action:pan-y; }
+@media (max-width:640px) { .shell.tac .id-card-modal { width:100%; max-width:100%; margin:0 auto; padding:14px; } .shell.tac .id-card-preview-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; } .shell.tac .id-card-preview-side { min-width:0; } }
+@media (max-width:380px) { .shell.tac .id-card-preview-grid { grid-template-columns:minmax(0,1fr); } .shell.tac .id-preview-card { margin-inline:auto; } }
+
+/* Additional removal of colored left-edge strips across notices, cards, and scan state. */
+.shell.tac :is(.announcement-card,.announcement-preview,.dashboard-announcement,.scan-verification-guidance,.attendance-window) { border-left:0 !important; border-inline-start:0 !important; }
+.shell.tac :is(.dashboard-announcement,.announcement-card,.announcement-preview) { border-color:var(--line) !important; }
+.shell.tac .attendance-window { border:1px solid var(--line) !important; }
+.shell.tac .attendance-window-closed,.shell.tac .attendance-window-upcoming,.shell.tac .attendance-window-open { border-left:0 !important; border-inline-start:0 !important; }
+.shell.tac.is-officer .sidebar { border-inline-end-color:var(--side-line) !important; }
+.shell.tac .sidebar { border-right-color:var(--side-line) !important; }
+
+/* Green active, focus, and primary states with AA-compliant foreground contrast. */
+html[data-theme='light'] .shell.tac :is(.nav-item[aria-current='page'],.btn-primary,.mobile-dock-item[aria-current='page']) { color:#14532d; }
+html[data-theme='dark'] .shell.tac :is(.nav-item[aria-current='page'],.btn-primary,.mobile-dock-item[aria-current='page']) { color:#effff5; }
+html[data-theme='dark'] .shell.tac .nav-item[aria-current='page'] svg { color:#39ff88 !important; }
+html[data-theme='dark'] .shell.tac .btn-primary { color:#06190e !important; background:#39ff88 !important; border-color:#39ff88 !important; }
+html[data-theme='light'] .shell.tac .btn-primary { color:#fff !important; background:#14532d !important; border-color:#14532d !important; }
+html[data-theme='dark'] .shell.tac :is(.tag-present,.status-present,.text-success,.is-success) { color:#b8ffd1; }
+html[data-theme='light'] .shell.tac :is(.tag-present,.status-present,.text-success,.is-success) { color:#14532d; }
+
+
+/* ID card typography: use the locally bundled font only.
+   Keep font family name aligned with idcard.css @font-face; no external font request or fallback dependency. */
+.shell.tac .id-preview-card .id-preview-name strong,
+.shell.tac .id-preview-card .id-preview-head strong,
+.shell.tac .id-preview-card .id-preview-back-head strong,
+.shell.tac .id-preview-card .id-preview-lost-title,
+.shell.tac .id-preview-card .id-preview-footer {
+  font-family:'ADSSU Stencil',Georgia,serif !important;
+  font-weight:400 !important;
+  font-synthesis:none;
+}
+.shell.tac .id-preview-card .id-preview-name strong,
+.shell.tac .id-preview-card .id-preview-name span {
+  text-transform:uppercase;
+  letter-spacing:.025em;
+}
+
+/* Cadet announcements: Normal has no badge; Urgent is an obvious red alert. */
+.shell.tac .announcement-card.is-urgent,
+.shell.tac .announcement-preview.is-urgent {
+  border-color: var(--absent) !important;
+  background: var(--absent-soft) !important;
+}
+.shell.tac .announcement-card.is-urgent > strong,
+.shell.tac .announcement-preview.is-urgent .announcement-preview-content > strong {
+  color: var(--ink);
+}
+.shell.tac .announcement-card.is-urgent .priority-urgent,
+.shell.tac .announcement-preview.is-urgent .priority-urgent,
+.shell.tac .announcement-urgent-modal .priority-urgent {
+  color: #fff;
+  border-color: #a4161a;
+  background: #a4161a;
+}
+html[data-theme='dark'] .shell.tac .announcement-card.is-urgent,
+html[data-theme='dark'] .shell.tac .announcement-preview.is-urgent {
+  border-color: #ee9893 !important;
+  background: #3b2423 !important;
+}
+html[data-theme='dark'] .shell.tac .announcement-card.is-urgent .priority-urgent,
+html[data-theme='dark'] .shell.tac .announcement-preview.is-urgent .priority-urgent,
+html[data-theme='dark'] .shell.tac .announcement-urgent-modal .priority-urgent {
+  color: #201010;
+  border-color: #ee9893;
+  background: #ee9893;
+}
+.announcement-meta > [aria-hidden='true'] { min-width: 1px; min-height: 17px; }
+
+/* Cadet dashboard attendance progress. */
+.cadet-attendance-progress .panel-head { align-items: flex-start; }
+.attendance-progress-grid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 12px;
+}
+.attendance-progress-grid > div {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 7px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--soft);
+}
+.attendance-progress-grid strong {
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.early-departure-time-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 14px;
+}
+.early-departure-time-summary strong { color: var(--brand); }
+.early-departure-review-modal { width: min(680px, calc(100vw - 24px)); }
+.early-departure-review-modal .announcement-message { overflow-wrap: anywhere; }
+.tac-early-departure .table-wrap td { overflow-wrap: anywhere; }
+.tac-early-departure .field-help { max-width: 72ch; }
+.tac-early-departure .toolbar { flex-wrap: wrap; }
+.tac-early-departure .toolbar select { min-width: 160px; }
+.tac-early-departure .page-actions { flex-wrap: wrap; }
+.early-status-pending { color: var(--late); }
+.early-status-approved { color: var(--present); }
+.early-status-rejected { color: var(--absent); }
+
+@media (max-width: 640px) {
+  .attendance-progress-grid { grid-template-columns: minmax(0,1fr); }
+  .early-departure-review-modal { width: 100%; max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y: auto; }
+  .tac-early-departure .table-wrap { margin-inline: -2px; }
+  .tac-early-departure .page-actions .btn { flex: 1 1 100%; }
+}

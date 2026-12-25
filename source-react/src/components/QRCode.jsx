@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { makeQR } from '../qr.js';
 
 // Draws a QR code as SVG and lets the user download it as a PNG image.
-export default function QRCode({ value, size = 200, label }) {
+export default function QRCode({ value, size = 200, label, displayLabel }) {
   const modules = useMemo(() => makeQR(value), [value]);
   const n = modules.length;
   const quiet = 4;
@@ -28,11 +28,11 @@ export default function QRCode({ value, size = 200, label }) {
 
   return (
     <div className="qr-box">
-      <svg viewBox={`0 0 ${total} ${total}`} width={size} height={size} role="img" aria-label={`QR code ${value}`} shapeRendering="crispEdges">
+      <svg viewBox={`0 0 ${total} ${total}`} width={size} height={size} role="img" aria-label={`Attendance QR code for ${displayLabel || label || "cadet"}`} shapeRendering="crispEdges">
         <rect width={total} height={total} fill="#fff" />
         <path d={path.join('')} fill="#000" />
       </svg>
-      <code>{value}</code>
+      <code>{displayLabel || `ADSSU-ROTC- ${label || "Cadet"}`}</code>
       <button type="button" className="btn btn-secondary" onClick={download}>Download QR as PNG</button>
     </div>
   );

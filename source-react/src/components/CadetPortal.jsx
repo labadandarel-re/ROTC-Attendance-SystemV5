@@ -9,6 +9,7 @@ import Status from './Status.jsx';
 import Empty from './Empty.jsx';
 import { CadetAnnouncements } from './Announcements.jsx';
 import CorrectionRequests from './CorrectionRequests.jsx';
+import EarlyDepartureRequests from './EarlyDepartureRequests.jsx';
 import PhilippineClock from './PhilippineClock.jsx';
 import TacticalCard from './TacticalCard.jsx';
 
@@ -77,6 +78,8 @@ export default function CadetPortal({ view, notify, handleError, goto }) {
 
 
   const recorded = schedules.filter((schedule) => schedule.status);
+  const attendanceProgress = schedules.find((schedule) => schedule.first_in_at && !schedule.last_out_at)
+    || schedules.find((schedule) => schedule.first_in_at) || null;
   const total = summary.Present + summary.Late + summary.Absent + (summary.Excused || 0);
 
   const changeProfile = (event) => setProfileForm((current) => ({ ...current, [event.target.name]: event.target.value }));
@@ -158,9 +161,39 @@ export default function CadetPortal({ view, notify, handleError, goto }) {
           ))}
         </dl>
 
+        {attendanceProgress && (() => {
+          const earlyStatus = String(attendanceProgress.early_departure_status || '').toLowerCase();
+          const hasOut = Boolean(attendanceProgress.last_out_at);
+          return <section className="panel cadet-attendance-progress">
+            <div className="panel-head">
+              <div><h2 className="title-3">Latest attendance progress</h2><p className="caption-5">{attendanceProgress.activity_name} · {formatDate(attendanceProgress.training_date)}</p></div>
+              {earlyStatus === 'approved' ? <span className="tag tag-present">Early departure approved</span> : earlyStatus === 'pending' ? <span className="tag tag-warning">Explanation pending</span> : null}
+            </div>
+            <div className="panel-body">
+              <div className="attendance-progress-grid">
+                <div><span className="caption-5 muted">Time In</span><strong>{formatDateTime(attendanceProgress.first_in_at)}</strong><span className="tag tag-present">Recorded</span></div>
+                <div><span className="caption-5 muted">Time Out</span><strong>{hasOut ? formatDateTime(attendanceProgress.last_out_at) : 'Not recorded'}</strong><span className={hasOut ? 'tag tag-present' : 'tag tag-warning'}>{hasOut ? 'Recorded' : earlyStatus === 'approved' ? 'Excused early departure' : 'Pending'}</span></div>
+              </div>
+              {!hasOut && earlyStatus !== 'approved' && <div className="page-actions">
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => goto?.('early-departure')}>
+                  <Icon name="clipboard" size={16}/>{earlyStatus === 'pending' ? 'View explanation status' : 'Explain missing Time Out'}
+                </button>
+              </div>}
+              <p className="field-help">An approved early-departure explanation preserves the original Time In and does not create a Time Out.</p>
+            </div>
+          </section>;
+        })()}
+
         <section className="panel">
           <div className="panel-head"><div><h2 className="title-3">Unit announcements</h2><p className="caption-5">Updates from Admin / S1 for your account or platoon. New notices refresh automatically.</p></div><button type="button" className="btn btn-secondary btn-sm" onClick={() => goto?.('announcements')}>View all</button></div>
-          {announcements.length === 0 ? <div className="panel-body"><p className="muted">No current announcements. New unit notices will appear here.</p></div> : <div className="announcement-preview-list">{announcements.slice(0, 3).map((item) => <button type="button" key={item.announcement_id} className={`announcement-preview ${Number(item.is_read) ? '' : 'is-unread'}`} onClick={() => openAnnouncement(item)}><span className={`priority priority-${item.priority.toLowerCase()}`}>{item.priority}</span><span className="announcement-preview-content"><strong>{item.title}</strong><small>{item.message}</small><small className="muted">{item.audience_label} · {formatDateTime(item.publish_at || item.created_at)}</small></span><span className="announcement-read-state">{Number(item.is_read) ? 'Read' : 'New'}</span></button>)}</div>}
+          {announcements.length === 0 ? <div className="panel-body"><p className="muted">No current announcements. New unit notices will appear here.</p></div> : <div className="announcement-preview-list">{announcements.slice(0, 3).map((item) => {
+            const priority = String(item.priority || 'normal').toLowerCase();
+            return <button type="button" key={item.announcement_id} className={`announcement-preview ${Number(item.is_read) ? '' : 'is-unread'} ${priority === 'urgent' ? 'is-urgent' : ''}`} onClick={() => openAnnouncement(item)}>
+              {priority !== 'normal' && <span className={`priority priority-${priority}`}>{priority === 'urgent' ? 'URGENT' : item.priority}</span>}
+              <span className="announcement-preview-content"><strong>{item.title}</strong><small>{item.message}</small><small className="muted">{item.audience_label} · {formatDateTime(item.publish_at || item.created_at)}</small></span>
+              <span className="announcement-read-state">{Number(item.is_read) ? 'Read' : 'New'}</span>
+            </button>;
+          })}</div>}
         </section>
 
         <div className="split">
@@ -210,13 +243,19 @@ export default function CadetPortal({ view, notify, handleError, goto }) {
           <TacticalCard as="section" className="panel tac-qr-pass">
             <div className="panel-head"><div><h2 className="title-3">Permanent QR pass</h2><p className="caption-5">Show this permanent credential to authorized personnel at training.</p></div><span className="tac-badge tac-badge-ok">Permanent</span></div>
             <div className="panel-body">
-              {cadet.qr_code ? <QRCode value={cadet.qr_code} label={cadet.student_id} size={240} /> : <p className="muted">Your permanent QR code is unavailable. Please contact Admin / S1. No replacement token was generated.</p>}
+              {cadet.qr_code ? <QRCode value={cadet.qr_code} label={cadet.student_id} displayLabel={`ADSSU-ROTC- ${cadet.first_name} ${cadet.last_name}`} size={240} /> : <p className="muted">Your permanent QR code is unavailable. Please contact Admin / S1. No replacement token was generated.</p>}
               <p className="field-help">This QR code is unique to your cadet record and permanent. Signing in, opening this page, or reprinting your ID card will not change it.</p>
             </div>
           </TacticalCard>
         </div>
 
-        {openedAnnouncement && <div className="modal-backdrop" role="presentation" onClick={() => setOpenedAnnouncement(null)}><section className="panel modal" role="dialog" aria-modal="true" aria-labelledby="cadet-dashboard-announcement-title" onClick={(event) => event.stopPropagation()}><div className="panel-head"><div><span className={`priority priority-${openedAnnouncement.priority.toLowerCase()}`}>{openedAnnouncement.priority}</span><h2 id="cadet-dashboard-announcement-title" className="title-2" style={{ marginTop: 8 }}>{openedAnnouncement.title}</h2></div><button type="button" className="btn btn-quiet icon-btn" onClick={() => setOpenedAnnouncement(null)} aria-label="Close announcement"><Icon name="close"/></button></div><div className="panel-body"><p className="announcement-message">{openedAnnouncement.message}</p><p className="caption-5 muted" style={{ marginTop: 20 }}>Admin / S1 Personnel · {formatDateTime(openedAnnouncement.publish_at || openedAnnouncement.created_at)}</p></div></section></div>}
+        {openedAnnouncement && (() => {
+          const priority = String(openedAnnouncement.priority || 'normal').toLowerCase();
+          return <div className="modal-backdrop" role="presentation" onClick={() => setOpenedAnnouncement(null)}><section className={`panel modal ${priority === 'urgent' ? 'announcement-urgent-modal' : ''}`} role="dialog" aria-modal="true" aria-labelledby="cadet-dashboard-announcement-title" onClick={(event) => event.stopPropagation()}>
+            <div className="panel-head"><div>{priority !== 'normal' && <span className={`priority priority-${priority}`}>{priority === 'urgent' ? 'URGENT' : openedAnnouncement.priority}</span>}<h2 id="cadet-dashboard-announcement-title" className="title-2" style={{ marginTop: 8 }}>{openedAnnouncement.title}</h2></div><button type="button" className="btn btn-quiet icon-btn" onClick={() => setOpenedAnnouncement(null)} aria-label="Close announcement"><Icon name="close"/></button></div>
+            <div className="panel-body"><p className="announcement-message">{openedAnnouncement.message}</p><p className="caption-5 muted" style={{ marginTop: 20 }}>Admin / S1 Personnel · {formatDateTime(openedAnnouncement.publish_at || openedAnnouncement.created_at)}</p></div>
+          </section></div>;
+        })()}
         {showIdCard && <IDCardModal
           cadet={cadet}
           onClose={() => setShowIdCard(false)}
@@ -260,6 +299,7 @@ export default function CadetPortal({ view, notify, handleError, goto }) {
 
   if (view === 'announcements') return <CadetAnnouncements notify={notify} handleError={handleError} />;
   if (view === 'corrections') return <CorrectionRequests role="cadet" notify={notify} handleError={handleError} schedules={schedules} />;
+  if (view === 'early-departure') return <EarlyDepartureRequests role="cadet" notify={notify} handleError={handleError} />;
 
   return (
     <div className="stack tac-view tac-cadet-attendance">

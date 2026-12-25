@@ -215,7 +215,7 @@ export default function Cadets({ notify, handleError }) {
     <div className="stack tac-view tac-cadets-view">
       <PageHead
         title="Cadets"
-        actions={!panelOpen && <div className="page-actions"><a className="btn btn-quiet" href="./templates/ADSSU-ROTC-Cadet-Import-Template-v5.3.xlsx" download>Excel template</a><a className="btn btn-quiet" href="./templates/ADSSU-ROTC-Cadet-Import-Template-v5.3.docx" download>Word template</a><label className="btn btn-secondary"><Icon name="upload" size={17}/>Import Excel / Word<input type="file" accept=".xlsx,.docx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={chooseImport} hidden/></label><button type="button" className="btn btn-primary" onClick={openAdd}><Icon name="plus" size={18} />Add cadet</button></div>}
+        actions={!panelOpen && <div className="page-actions"><a className="btn btn-quiet" href="./templates/ADSSU-ROTC-Cadet-Import-Template.xlsx" download>Excel template</a><a className="btn btn-quiet" href="./templates/ADSSU-ROTC-Cadet-Import-Template.docx" download>Word template</a><label className="btn btn-secondary"><Icon name="upload" size={17}/>Import Excel / Word<input type="file" accept=".xlsx,.docx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={chooseImport} hidden/></label><button type="button" className="btn btn-primary" onClick={openAdd}><Icon name="plus" size={18} />Add cadet</button></div>}
       >
         Register cadets, issue ID cards, and open each cadet’s QR code.
       </PageHead>
@@ -324,7 +324,7 @@ export default function Cadets({ notify, handleError }) {
           <div className="panel modal" role="dialog" aria-modal="true" aria-label={`QR code for ${qrCadet.first_name} ${qrCadet.last_name}`} onClick={(event) => event.stopPropagation()}>
             <h2 className="title-2">{qrCadet.first_name} {qrCadet.last_name}</h2>
             <p className="muted"><span className="mono">{qrCadet.student_id}</span>, {qrCadet.platoon_name || 'no platoon'}</p>
-            <p className="field-help">This unique QR code is permanently assigned to this cadet. Opening or reprinting it does not change the code.</p><QRCode value={qrCadet.qr_code} label={qrCadet.student_id} />
+            <p className="field-help">This unique QR code is permanently assigned to this cadet. Opening or reprinting it does not change the code.</p><QRCode value={qrCadet.qr_code} label={qrCadet.student_id} displayLabel={`ADSSU-ROTC- ${qrCadet.first_name} ${qrCadet.last_name}`} />
             <button type="button" className="btn btn-primary btn-block" autoFocus onClick={() => setQrCadet(null)}>Close</button>
           </div>
         </div>

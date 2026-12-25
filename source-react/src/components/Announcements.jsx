@@ -10,7 +10,15 @@ const blank = {
   title: '', message: '', priority: 'Normal', audience_type: 'all',
   status: 'Published', publish_at: '', expires_at: '', platoon_ids: [], cadet_ids: [],
 };
-const localInput = (value) => value ? String(value).replace(' ', 'T').slice(0, 16) : '';
+const localInput = (value) => {
+  if (!value) return '';
+  const raw = String(value);
+  if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2})?$/.test(raw)) return raw.replace(' ', 'T').slice(0, 16);
+  const date = new Date(raw);
+  if (Number.isNaN(date.getTime())) return '';
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(date).map(({ type, value }) => [type, value]));
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
+};
 
 export default function Announcements({ notify, handleError }) {
   const [rows, setRows] = useState([]);
@@ -62,7 +70,7 @@ export default function Announcements({ notify, handleError }) {
     try {
       const payload = {
         ...form,
-        publish_at: form.publish_at || '', expires_at: form.expires_at || '',
+        publish_at: form.status === 'Published' ? '' : (form.publish_at || ''), expires_at: form.expires_at || '',
         platoon_ids: form.audience_type === 'platoons' ? form.platoon_ids : [],
         cadet_ids: form.audience_type === 'cadets' ? form.cadet_ids : [],
       };
@@ -131,16 +139,16 @@ export default function Announcements({ notify, handleError }) {
           <div className="field"><label htmlFor="ann-message">Message</label><textarea id="ann-message" rows="5" maxLength={10000} value={form.message} onChange={(e) => setField('message', e.target.value)} required placeholder="State what cadets need to know, what to bring, where to report, and when..." /></div>
           <div className="field-row">
             <div className="field"><label htmlFor="ann-priority">Priority</label><select id="ann-priority" value={form.priority} onChange={(e) => setField('priority', e.target.value)}><option>Normal</option><option>Important</option><option>Urgent</option></select></div>
-            <div className="field"><label htmlFor="ann-status">Publication status</label><select id="ann-status" value={form.status} onChange={(e) => setField('status', e.target.value)}><option>Draft</option><option>Scheduled</option><option>Published</option></select></div>
+            <div className="field"><label htmlFor="ann-status">Publication status</label><select id="ann-status" value={form.status} onChange={(e) => setForm((current) => ({ ...current, status: e.target.value, ...(e.target.value === 'Published' ? { publish_at: '' } : {}) }))}><option>Draft</option><option>Scheduled</option><option>Published</option></select></div>
           </div>
           <div className="field"><label htmlFor="ann-audience">Recipients</label><select id="ann-audience" value={form.audience_type} onChange={(e) => setField('audience_type', e.target.value)}><option value="all">All active cadets</option><option value="platoons">Selected platoons</option><option value="cadets">Selected cadets</option></select></div>
           {form.audience_type === 'platoons' && <fieldset className="selection-field"><legend>Select one or more platoons</legend>{platoons.length === 0 ? <p className="muted">Create a platoon before targeting platoons.</p> : <div className="selection-grid">{platoons.map((p) => <label className="check-card" key={p.platoon_id}><input type="checkbox" checked={form.platoon_ids.includes(Number(p.platoon_id))} onChange={() => toggleRecipient('platoon_ids', Number(p.platoon_id))}/><span>{p.platoon_name}</span><small>{p.cadet_count} cadets</small></label>)}</div>}</fieldset>}
           {form.audience_type === 'cadets' && <fieldset className="selection-field"><legend>Select cadets</legend><div className="selection-grid">{cadets.map((c) => <label className="check-card" key={c.cadet_id}><input type="checkbox" checked={form.cadet_ids.includes(Number(c.cadet_id))} onChange={() => toggleRecipient('cadet_ids', Number(c.cadet_id))}/><span>{c.last_name}, {c.first_name}</span><small>{c.student_id}</small></label>)}</div></fieldset>}
           <div className="field-row">
-            <div className="field"><label htmlFor="ann-publish">Publish date and time <span className="opt">(optional)</span></label><input id="ann-publish" type="datetime-local" value={form.publish_at} onChange={(e) => setField('publish_at', e.target.value)} /><p className="field-help">Use with Scheduled to publish later. Times use Asia/Manila.</p></div>
+            <div className="field"><label htmlFor="ann-publish">Publish date and time <span className="opt">(optional)</span></label><input id="ann-publish" type="datetime-local" disabled={form.status === 'Published'} value={form.publish_at} onChange={(e) => setField('publish_at', e.target.value)} /><p className="field-help">Published sends immediately. Use Scheduled to publish later. Times use Asia/Manila.</p></div>
             <div className="field"><label htmlFor="ann-expire">Expiration date and time <span className="opt">(optional)</span></label><input id="ann-expire" type="datetime-local" value={form.expires_at} onChange={(e) => setField('expires_at', e.target.value)} /></div>
           </div>
-          <div className="page-actions"><button className="btn btn-primary" disabled={saving}>{saving ? 'Saving…' : editingId ? 'Save changes' : 'Save announcement'}</button><button type="button" className="btn btn-secondary" onClick={() => setPanelOpen(false)}>Cancel</button></div>
+          <div className="page-actions"><button className="btn btn-primary" disabled={saving}>{saving ? 'Saving…' : editingId ? form.status === 'Published' ? 'Publish now' : 'Save changes' : form.status === 'Published' ? 'Publish now' : 'Save announcement'}</button><button type="button" className="btn btn-secondary" onClick={() => setPanelOpen(false)}>Cancel</button></div>
         </form>
       </section>}
 
@@ -167,10 +175,13 @@ export function CadetAnnouncements({ notify, handleError }) {
   }
   return <div className="stack tac-view tac-cadet-announcements">
     <PageHead title="Announcements">Important updates and training instructions from Admin / S1 Personnel.</PageHead>
-    {items.length === 0 ? <section className="panel"><Empty title="You're all caught up">New announcements for your account or platoon will appear here.</Empty></section> : <div className="announcement-feed">{items.map((item) => <button key={item.announcement_id} className={`announcement-card ${Number(item.is_read) ? '' : 'is-unread'}`} onClick={() => open(item)}>
-      <div className="announcement-meta"><span className={`priority priority-${item.priority.toLowerCase()}`}>{item.priority}</span><span>{Number(item.is_read) ? 'Read' : 'New'}</span></div>
-      <strong>{item.title}</strong><span className="announcement-excerpt">{item.message}</span><span className="caption-5 muted">{item.audience_label} · {formatDateTime(item.publish_at || item.created_at)}</span>
-    </button>)}</div>}
-    {opened && <div className="modal-backdrop" onClick={() => setOpened(null)}><section className="panel modal" role="dialog" aria-modal="true" aria-labelledby="cadet-ann-title" onClick={(e) => e.stopPropagation()}><div className="panel-head"><div><span className={`priority priority-${opened.priority.toLowerCase()}`}>{opened.priority}</span><h2 id="cadet-ann-title" className="title-2" style={{ marginTop: 8 }}>{opened.title}</h2></div><button className="btn btn-quiet icon-btn" onClick={() => setOpened(null)} aria-label="Close"><Icon name="close"/></button></div><div className="panel-body"><p className="announcement-message">{opened.message}</p><p className="caption-5 muted" style={{ marginTop: 20 }}>From Admin / S1 Personnel · {formatDateTime(opened.publish_at || opened.created_at)}</p></div></section></div>}
+    {items.length === 0 ? <section className="panel"><Empty title="You're all caught up">New announcements for your account or platoon will appear here.</Empty></section> : <div className="announcement-feed">{items.map((item) => {
+      const priority = String(item.priority || 'normal').toLowerCase();
+      return <button key={item.announcement_id} className={`announcement-card ${Number(item.is_read) ? '' : 'is-unread'} ${priority === 'urgent' ? 'is-urgent' : ''}`} onClick={() => open(item)} aria-label={`${priority === 'urgent' ? 'Urgent announcement. ' : ''}${item.title}`}>
+        <div className="announcement-meta">{priority !== 'normal' ? <span className={`priority priority-${priority}`}>{priority === 'urgent' ? 'URGENT' : item.priority}</span> : <span aria-hidden="true" /> }<span>{Number(item.is_read) ? 'Read' : 'New'}</span></div>
+        <strong>{item.title}</strong><span className="announcement-excerpt">{item.message}</span><span className="caption-5 muted">{item.audience_label} · {formatDateTime(item.publish_at || item.created_at)}</span>
+      </button>;
+    })}</div>}
+    {opened && <div className="modal-backdrop" onClick={() => setOpened(null)}><section className={`panel modal ${String(opened.priority || '').toLowerCase() === 'urgent' ? 'announcement-urgent-modal' : ''}`} role="dialog" aria-modal="true" aria-labelledby="cadet-ann-title" onClick={(e) => e.stopPropagation()}><div className="panel-head"><div>{String(opened.priority || 'normal').toLowerCase() !== 'normal' && <span className={`priority priority-${String(opened.priority).toLowerCase()}`}>{String(opened.priority).toLowerCase() === 'urgent' ? 'URGENT' : opened.priority}</span>}<h2 id="cadet-ann-title" className="title-2" style={{ marginTop: 8 }}>{opened.title}</h2></div><button className="btn btn-quiet icon-btn" onClick={() => setOpened(null)} aria-label="Close"><Icon name="close"/></button></div><div className="panel-body"><p className="announcement-message">{opened.message}</p><p className="caption-5 muted" style={{ marginTop: 20 }}>From Admin / S1 Personnel · {formatDateTime(opened.publish_at || opened.created_at)}</p></div></section></div>}
   </div>;
 }

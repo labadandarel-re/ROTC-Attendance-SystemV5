@@ -53,13 +53,18 @@ function chooseDefaultOpenSession(sessions) {
   return today || open[0];
 }
 
-export default function Scanner({ notify, handleError, goto, canManageCadets = false, attendanceOfficer = false, stationName = '', offlineOfficerId = null }) {
+export default function Scanner({ notify, handleError, goto, canManageCadets = false, attendanceOfficer = false, platoonName = '', offlineOfficerId = null }) {
   const [schedules, setSchedules] = useState([]);
   const [scheduleId, setScheduleId] = useState('');
   const [mode, setMode] = useState('IN');
   const [roster, setRoster] = useState([]);
   const [code, setCode] = useState('');
   const [result, setResult] = useState(null);
+  const [panelMinimized,setPanelMinimized] = useState(false);
+  const [panelPosition,setPanelPosition] = useState(null);
+  useEffect(()=>{const clampPanel=()=>{const node=resultRef.current;if(!node||!panelPosition)return;const width=node.offsetWidth,height=node.offsetHeight;setPanelPosition(current=>current?{left:Math.max(8,Math.min(current.left,window.innerWidth-width-8)),top:Math.max(8,Math.min(current.top,window.innerHeight-height-8))}:current);};const frame=requestAnimationFrame(clampPanel);window.addEventListener('resize',clampPanel);return()=>{cancelAnimationFrame(frame);window.removeEventListener('resize',clampPanel);};},[panelPosition,panelMinimized,result]);
+  const [cameraFacing,setCameraFacing] = useState('environment');
+  const [manualKeyboard,setManualKeyboard] = useState(false);
   const [cameraOn, setCameraOn] = useState(false);
   const [cameraStarting, setCameraStarting] = useState(false);
   const [cameraError, setCameraError] = useState('');
@@ -74,7 +79,10 @@ export default function Scanner({ notify, handleError, goto, canManageCadets = f
   const [actionDialog, setActionDialog] = useState(null);
 
   const videoRef = useRef(null);
+  const codeInputRef = useRef(null);
   const resultRef = useRef(null);
+  const panelDragRef = useRef(null);
+  const lastSubmitRef = useRef({code:'',at:0});
   const readerRef = useRef(null);
   const controlsRef = useRef(null);
   const cameraSessionRef = useRef(0);
@@ -84,22 +92,28 @@ export default function Scanner({ notify, handleError, goto, canManageCadets = f
   const live = useRef({ scheduleId: '', mode: 'IN' });
   live.current = { scheduleId, mode };
 
+  useEffect(()=>{
+    if(!attendanceOfficer||manualKeyboard)return;
+    const frame=requestAnimationFrame(()=>codeInputRef.current?.focus?.({preventScroll:true}));
+    return ()=>cancelAnimationFrame(frame);
+  },[attendanceOfficer,manualKeyboard]);
+
   useEffect(() => {
     api('schedules.php').then(async (r) => {
       setSchedules(r.data);
-      await cacheOfflineSessions(r.data).catch(() => {});
+      if (attendanceOfficer && offlineOfficerId) await cacheOfflineSessions(r.data,offlineOfficerId).catch(() => {});
       const pick = chooseDefaultOpenSession(r.data);
       if (pick) setScheduleId(String(pick.schedule_id));
     }).catch(async (error) => {
       if (!navigator.onLine || !error.status) {
         setOnline(false);
-        const cached = await readOfflineSessions().catch(() => []);
+        const cached = attendanceOfficer && offlineOfficerId ? await readOfflineSessions(offlineOfficerId).catch(() => []) : [];
         setSchedules(cached);
         const pick = chooseDefaultOpenSession(cached);
         if (pick) setScheduleId(String(pick.schedule_id));
       } else handleError(error);
     });
-  }, [handleError]);
+  }, [handleError,attendanceOfficer,offlineOfficerId]);
 
   const loadRoster = useCallback(() => {
     if (!scheduleId) { setRoster([]); return Promise.resolve(); }
@@ -108,19 +122,19 @@ export default function Scanner({ notify, handleError, goto, canManageCadets = f
       .catch(async (error) => {
         if (!navigator.onLine || !error.status) {
           setOnline(false);
-          const cached = await readOfflineRoster(scheduleId).catch(() => []);
+          const cached = attendanceOfficer && offlineOfficerId ? await readOfflineRoster(scheduleId,offlineOfficerId).catch(() => []) : [];
           setRoster(cached);
           return;
         }
         handleError(error);
       });
-  }, [scheduleId, handleError]);
+  }, [scheduleId,handleError,attendanceOfficer,offlineOfficerId]);
 
   const refreshOfflineReadiness = useCallback(async () => {
     if (!scheduleId || !navigator.onLine) return;
     try {
       const response = await api(`attendance.php?action=offline_roster&schedule_id=${encodeURIComponent(scheduleId)}`);
-      const count = await cacheOfflineRoster(scheduleId, response.data);
+      const count = await cacheOfflineRoster(scheduleId,response.data,offlineOfficerId);
       setOfflineCadetCount(count);
       setOfflineReady(count > 0);
       const photos = response.data.filter((row) => row.photo_path && row.cadet_id);
@@ -139,23 +153,24 @@ export default function Scanner({ notify, handleError, goto, canManageCadets = f
       if (error.status === 401) handleError(error);
       else if (!error.status) {
         setOnline(false);
-        const cachedCount = await countOfflineRoster(scheduleId).catch(() => 0);
+        const cachedCount = await countOfflineRoster(scheduleId,offlineOfficerId).catch(() => 0);
         setOfflineCadetCount(cachedCount);
         setOfflineReady(cachedCount > 0);
         return cachedCount;
       }
       return 0;
     }
-  }, [scheduleId, handleError]);
+  }, [scheduleId,handleError,offlineOfficerId]);
 
   const refreshPendingCount = useCallback(async () => {
-    const items = await listOfflineQueue().catch(() => []);
+    if (!attendanceOfficer || !offlineOfficerId) { setPendingSyncCount(0);setFailedSyncCount(0);setFailedQueue([]);return []; }
+    const items = await listOfflineQueue(offlineOfficerId).catch(() => []);
     setPendingSyncCount(items.filter((item) => item.status === 'pending' || item.status === 'syncing').length);
     const failed = items.filter((item) => item.status === 'failed');
     setFailedSyncCount(failed.length);
     setFailedQueue(failed);
     return items;
-  }, []);
+  }, [attendanceOfficer,offlineOfficerId]);
 
   const syncPendingAttendance = useCallback(async () => {
     if (!navigator.onLine || syncingRef.current) return;
@@ -166,24 +181,24 @@ export default function Scanner({ notify, handleError, goto, canManageCadets = f
     setSyncing(true);
     try {
       for (const item of pending) {
-        await updateOfflineQueueItem(item.request_id, { status: 'syncing', error: null });
+        await updateOfflineQueueItem(item.request_id,offlineOfficerId,{status:'syncing',error:null});
         try {
           await api('attendance.php?action=offline_sync', 'POST', { event: item });
-          await updateOfflineQueueItem(item.request_id, { status: 'synced', error: null, synced_at: new Date().toISOString() });
+          await updateOfflineQueueItem(item.request_id,offlineOfficerId,{status:'synced',error:null,synced_at:new Date().toISOString()});
         } catch (error) {
           const sessionExpired = error.status === 401;
           const wrongOfficer = error.status === 403;
           const retryable = sessionExpired || (!error.status || Number(error.status) >= 500 || error.status === 429);
-          await updateOfflineQueueItem(item.request_id, {
+          await updateOfflineQueueItem(item.request_id,offlineOfficerId,{
             status: retryable ? 'pending' : 'failed',
             error: sessionExpired || wrongOfficer
               ? 'This scan belongs to the original Attendance Officer account. Sign in using that same account before synchronizing.'
               : error.message,
           });
-          if (sessionExpired) {
-            handleError(error);
-            break;
-          }
+          if(error.status===403||error.status===409)setResult({type:'error',code:'offline_sync_conflict',message:'Offline Sync Conflict. The server rejected this queued scan or the current account is not authorized. It remains in its original account queue for review.'});
+          else if(sessionExpired)setResult({type:'error',code:'auth_error',message:'Server/Auth Error. Your sign-in token expired before synchronization. Sign in using the original officer account; the queue was retained.'});
+          else if(retryable)setResult({type:'error',code:'server_error',message:'Server/Auth Error. The server did not confirm this queued scan. It remains pending in the original officer account.'});
+          if (sessionExpired) { handleError(error); break; }
           if (retryable || wrongOfficer) break;
         }
       }
@@ -193,14 +208,14 @@ export default function Scanner({ notify, handleError, goto, canManageCadets = f
       await refreshPendingCount();
       if (navigator.onLine) loadRoster();
     }
-  }, [handleError, loadRoster, refreshPendingCount]);
+  }, [attendanceOfficer,offlineOfficerId,handleError, loadRoster, refreshPendingCount]);
 
   const retryFailedAttendance = useCallback(async () => {
-    const failed = (await listOfflineQueue().catch(() => [])).filter((item) => item.status === 'failed');
-    for (const item of failed) await updateOfflineQueueItem(item.request_id, { status: 'pending', error: null });
+    const failed = (await listOfflineQueue(offlineOfficerId).catch(() => [])).filter((item) => item.status === 'failed');
+    for (const item of failed) await updateOfflineQueueItem(item.request_id,offlineOfficerId,{status:'pending',error:null});
     await refreshPendingCount();
     await syncPendingAttendance();
-  }, [refreshPendingCount, syncPendingAttendance]);
+  }, [offlineOfficerId,refreshPendingCount, syncPendingAttendance]);
 
   useEffect(() => {
     const onOnline = () => { setOnline(true); refreshOfflineReadiness(); syncPendingAttendance(); };
@@ -230,33 +245,13 @@ export default function Scanner({ notify, handleError, goto, canManageCadets = f
     };
   }, [refreshOfflineReadiness, refreshPendingCount, syncPendingAttendance]);
 
-  useEffect(() => {
-    if (!result || !resultRef.current) return;
-    const node = resultRef.current;
-    const frame = requestAnimationFrame(() => {
-      const bounds = node.getBoundingClientRect();
-      const visible = bounds.top >= 8 && bounds.bottom <= window.innerHeight - 84;
-      if (!visible) {
-        const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-        node.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
-      }
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [result]);
 
-  useEffect(() => {
-    loadRoster();
-    setResult(null);
-    if (!navigator.onLine && scheduleId) {
-      countOfflineRoster(scheduleId).then((count) => {
-        setOfflineCadetCount(count);
-        setOfflineReady(count > 0);
-      }).catch(() => { setOfflineReady(false); setOfflineCadetCount(0); });
-    }
-  }, [loadRoster, scheduleId]);
 
   const submitCode = useCallback(async (value) => {
     if (scanInFlightRef.current) return;
+    const now=Date.now();
+    if(lastSubmitRef.current.code===value&&now-lastSubmitRef.current.at<2500){setResult({type:'info',code:'duplicate_cooldown',duplicate:true,message:'Duplicate scan ignored. Wait for the current attendance result before scanning this same QR again.'});return;}
+    lastSubmitRef.current={code:value,at:now};
     setPhotoLoadFailed(false);
     scanInFlightRef.current = true;
     const { scheduleId: sid, mode: selectedMode } = live.current;
@@ -268,10 +263,13 @@ export default function Scanner({ notify, handleError, goto, canManageCadets = f
 
     const recordOffline = async () => {
       if (!attendanceOfficer || !offlineOfficerId) throw new Error('Offline scanning is available only to a signed-in Attendance Officer account.');
-      const cadet = await findOfflineCadet(sid, value);
-      if (!cadet) throw new Error('This QR is not in the cached authorized session roster. Connect to the internet and prepare the session before scanning offline.');
+      const cadet = await findOfflineCadet(sid,value,offlineOfficerId);
+      if (!cadet) {
+        setResult({type:'error',code:'wrong_platoon',message:'Wrong Platoon or QR not in this officer’s prepared offline roster. Reconnect to verify the QR; no other cadet identity is shown.'});
+        return;
+      }
       const recordedAt = new Date().toISOString();
-      const queued = await enqueueOfflineScan({ sessionId: sid, cadet, direction: selectedMode, recordedAt, officerId: offlineOfficerId });
+      const queued = await enqueueOfflineScan({sessionId:sid,cadet,direction:selectedMode,recordedAt,officerId:offlineOfficerId,userId:offlineOfficerId});
       setPhotoLoadFailed(false);
       const duplicate = queued.duplicate;
       setResult({
@@ -312,8 +310,11 @@ export default function Scanner({ notify, handleError, goto, canManageCadets = f
           await recordOffline();
           return;
         }
-        if (err.status === 401) { handleError(err); return; }
+        if (err.status === 401) { setResult({type:'error',code:'auth_error',message:'Server/Auth Error. Your sign-in session has expired. Sign in again before scanning.'}); handleError(err); return; }
+        if (err.status===403 && /wrong platoon|pending (?:or inactive )?platoon assignment|not authorized for your assigned platoon/i.test(err.message||'')) { setResult({type:'error',code:'wrong_platoon',message:/pending (?:or inactive )?platoon assignment/i.test(err.message||'')?'Pending or inactive platoon assignment. Contact Admin / S1 Personnel.':'Wrong Platoon. This QR is not authorized for your assigned platoon.'}); return; }
+        if(err.status===403){setResult({type:'error',code:'auth_error',message:'Server/Auth Error. Your security session may have expired. Refresh the page and sign in again.'});handleError(err);return;}
         let recognizedCadet = null;
+        if (err.status>=500) { setResult({type:'error',code:'server_error',message:'Server/Auth Error. The server could not confirm this scan. No attendance success is shown.'}); return; }
         if (!/QR code not recognized|QR token not recognized|old or replaced QR code/i.test(err.message || '')) {
           try {
             const lookup = await api('attendance.php?action=lookup', 'POST', { qr_code: value });
@@ -322,7 +323,7 @@ export default function Scanner({ notify, handleError, goto, canManageCadets = f
         }
         setPhotoLoadFailed(false);
         const windowClosed = /attendance window is closed|attendance is not open for this training session/i.test(err.message || '');
-        setResult({ type: 'error', qrVerified: Boolean(recognizedCadet), attendanceRecorded: false,
+        setResult({ type: 'error', code:undefined, qrVerified: Boolean(recognizedCadet), attendanceRecorded: false,
           windowClosed, attemptedDirection: selectedMode, message: err.message, cadet: recognizedCadet || undefined,
           photoPath: recognizedCadet?.photo_path || null });
       }
@@ -330,6 +331,7 @@ export default function Scanner({ notify, handleError, goto, canManageCadets = f
       setResult({ type: 'error', message: err.message || 'Offline scan could not be saved on this device.' });
     } finally {
       scanInFlightRef.current = false;
+      if(attendanceOfficer) requestAnimationFrame(()=>codeInputRef.current?.focus?.({preventScroll:true}));
     }
   }, [attendanceOfficer, offlineOfficerId, handleError, loadRoster, refreshPendingCount]);
 
@@ -339,6 +341,7 @@ export default function Scanner({ notify, handleError, goto, canManageCadets = f
     if (!scannedCode) return;
     submitCode(scannedCode);
     setCode('');
+    if(attendanceOfficer)requestAnimationFrame(()=>codeInputRef.current?.focus?.({preventScroll:true}));
   }
 
   const stopCamera = useCallback(() => {
@@ -367,6 +370,14 @@ export default function Scanner({ notify, handleError, goto, canManageCadets = f
     setCameraStarting(false);
   }, []);
 
+  useEffect(() => {
+    const onVisibility=()=>{if(document.visibilityState==='hidden')stopCamera();};
+    const onPageHide=()=>stopCamera();
+    document.addEventListener('visibilitychange',onVisibility);
+    window.addEventListener('pagehide',onPageHide);
+    return ()=>{document.removeEventListener('visibilitychange',onVisibility);window.removeEventListener('pagehide',onPageHide);};
+  },[stopCamera]);
+
   useEffect(() => () => {
     cameraSessionRef.current += 1;
     try { controlsRef.current?.stop(); } catch { /* component is unmounting */ }
@@ -376,6 +387,8 @@ export default function Scanner({ notify, handleError, goto, canManageCadets = f
       stream.getTracks().forEach((track) => track.stop());
     }
   }, []);
+
+  async function switchCamera(){const next=cameraFacing==='environment'?'user':'environment';setCameraFacing(next);await startCamera(next);}
 
   function explainCameraError(error) {
     const name = error?.name || '';
@@ -394,7 +407,7 @@ export default function Scanner({ notify, handleError, goto, canManageCadets = f
     return `Camera could not start: ${error?.message || 'Unknown camera error'}. Use localhost or HTTPS and allow camera permission.`;
   }
 
-  async function startCamera() {
+  async function startCamera(facing = cameraFacing) {
     setCameraError('');
 
     if (!window.isSecureContext) {
@@ -436,7 +449,7 @@ export default function Scanner({ notify, handleError, goto, canManageCadets = f
         {
           audio: false,
           video: {
-            facingMode: { ideal: 'environment' },
+            facingMode: { ideal: facing },
             width: { ideal: 1280 },
             height: { ideal: 720 },
             frameRate: { ideal: 30, max: 60 },
@@ -518,40 +531,45 @@ export default function Scanner({ notify, handleError, goto, canManageCadets = f
   const current = schedules.find((s) => String(s.schedule_id) === scheduleId);
   const windowState = getAttendanceWindow(current);
   const showOfflineControls = attendanceOfficer;
+  const panelStyle=panelPosition?{left:panelPosition.left,top:panelPosition.top,right:'auto'}:undefined;
+  function beginPanelDrag(event){if(event.target.closest('button'))return;const node=resultRef.current;if(!node)return;const rect=node.getBoundingClientRect();panelDragRef.current={pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,left:rect.left,top:rect.top};event.currentTarget.setPointerCapture?.(event.pointerId);}
+  function movePanelDrag(event){const drag=panelDragRef.current;if(!drag||drag.pointerId!==event.pointerId)return;const node=resultRef.current;if(!node)return;setPanelPosition({left:Math.max(8,Math.min(drag.left+event.clientX-drag.startX,window.innerWidth-node.offsetWidth-8)),top:Math.max(8,Math.min(drag.top+event.clientY-drag.startY,window.innerHeight-node.offsetHeight-8))});}
+  function endPanelDrag(){panelDragRef.current=null;}
 
   return (
     <div className="stack tac-view tac-scanner-view">
-      <PageHead title="QR attendance">{attendanceOfficer ? `Assigned station: ${stationName || 'Attendance duty'}. Scan cadets in the saved session roster; attendance is counted under each cadet’s registered platoon.` : 'Scan cadet QR codes for an open training session. Open or close sessions from Training sessions.'}</PageHead>
+      <PageHead title="QR attendance">{attendanceOfficer ? `Assigned platoon: ${platoonName || 'Pending assignment'}. Only cadets in this platoon can be scanned.` : 'Scan cadet QR codes for an open training session. Open or close sessions from Training sessions.'}</PageHead>
 
       {showOfflineControls && <div className={`notice ${online ? 'notice-success' : 'notice-warning'}`} role="status">
         <div><strong>{online ? 'Online' : 'Offline mode'}</strong><p>{online ? (offlineReady ? `Offline roster ready: ${offlineCadetCount} cadet QR codes cached.` : 'Connect to the server and prepare this session before going offline.') : (offlineReady ? `Offline scanning ready. ${offlineCadetCount} cadet QR codes are available on this device.` : 'No offline roster is available. Reconnect and prepare the session first.')}</p></div>
         <div className="notice-actions"><span className="caption-4">{syncing ? 'Syncing…' : `${pendingSyncCount} pending${failedSyncCount ? ` · ${failedSyncCount} need review` : ''}`}</span>{online && <button type="button" className="btn btn-secondary btn-sm" onClick={syncPendingAttendance} disabled={syncing || pendingSyncCount === 0}>{syncing ? 'Syncing' : 'Sync now'}</button>}</div>
       </div>}{failedQueue.length > 0 && <Notice type="warn" title="Offline scans need review">{failedQueue.slice(0, 5).map((item) => <p key={item.request_id}>Cadet #{item.cadet_id} · {item.direction}: {item.error || 'The server rejected this scan.'}</p>)}{failedQueue.length > 5 && <p>{failedQueue.length - 5} more records need review.</p>}{online && <button type="button" className="btn btn-secondary btn-sm" onClick={retryFailedAttendance} disabled={syncing}>Retry after resolving the issue</button>}</Notice>}
 
-      {result && <section ref={resultRef} tabIndex={-1} className={`scan-verification scan-verification-${result.type}`} role={result.type === 'error' ? 'alert' : 'status'} aria-live={result.type === 'error' ? 'assertive' : 'polite'} aria-atomic="true">
-        <div className="scan-verification-main">
+      {result && <section ref={resultRef} tabIndex={-1} style={panelStyle} className={`scan-verification scan-verification-${result.type} scan-verification-code-${result.code||'normal'} ${panelMinimized?'is-minimized':''}`} role={result.type === 'error' ? 'alert' : 'status'} aria-live={result.type === 'error' ? 'assertive' : 'polite'} aria-atomic="true">
+        <div className="scan-verification-main scan-verification-drag-handle" onPointerDown={beginPanelDrag} onPointerMove={movePanelDrag} onPointerUp={endPanelDrag} onPointerCancel={endPanelDrag}>
           <div className="scan-verification-icon"><Icon name={result.type === 'error' ? 'warning' : result.type === 'info' ? 'info' : 'checkCircle'} size={26} weight="fill" /></div>
           <div className="scan-verification-copy">
             <span className="scan-verification-kicker">{result.qrVerified
               ? (result.pendingSync ? 'QR VERIFIED · PENDING SYNC' : result.duplicate ? 'QR VERIFIED · DUPLICATE IGNORED' : result.attendanceRecorded ? `QR VERIFIED · ${result.eventType || result.attemptedDirection || mode} RECORDED` : 'QR VERIFIED · ATTENDANCE NOT RECORDED')
               : 'QR SCAN NOT VERIFIED'}</span>
-            <strong>{result.cadet?.name || (result.cadet ? [result.cadet.first_name, result.cadet.middle_name, result.cadet.last_name].filter(Boolean).join(' ') : '') || (result.type === 'error' ? 'Scan needs attention' : 'Attendance scan')}</strong>
+            <strong>{result.code==='wrong_platoon'?'Wrong Platoon':result.code==='auth_error'||result.code==='server_error'?'Server/Auth Error':result.code==='offline_sync_conflict'?'Offline Sync Conflict':result.cadet?.name || (result.cadet ? [result.cadet.first_name, result.cadet.middle_name, result.cadet.last_name].filter(Boolean).join(' ') : '') || (result.type === 'error' ? 'Scan needs attention' : 'Attendance scan')}</strong>
             {result.cadet && <span className="scan-verification-id">{result.cadet.student_id || 'Student ID unavailable'} · {result.cadet.formation_name || 'General'} / {result.cadet.platoon_name || 'No platoon'}</span>}
           </div>
           <div className="scan-verification-meta">
             {(result.eventType || result.attemptedDirection) && <span className={`scan-verification-direction direction-${String(result.eventType || result.attemptedDirection).toLowerCase()}`}>{result.eventType || result.attemptedDirection}</span>}
             {result.recordedAt && <time>{formatTime(String(result.recordedAt).split(' ').pop())}</time>}
+            <button type="button" className="btn btn-quiet btn-sm" onClick={() => setPanelMinimized(v=>!v)} aria-label={panelMinimized?'Expand scan result':'Minimize scan result'}>{panelMinimized?'Expand':'Minimize'}</button>
             <button type="button" className="btn btn-quiet btn-sm" onClick={() => setResult(null)} aria-label="Dismiss scan verification">Dismiss</button>
           </div>
         </div>
-        <p className="scan-verification-message">{result.message}</p>
+        {!panelMinimized && <><p className="scan-verification-session">Active session: {current?.activity_name || 'No training session selected'}{current?.training_date ? ` · ${formatDate(current.training_date)}` : ''}{current?.start_time ? ` · ${formatTime(current.start_time)}–${formatTime(current.end_time)}` : ''}</p><p className="scan-verification-message">{result.message}</p>
         {result.windowClosed && <p className="scan-verification-guidance">The server did not save an attendance event because this attempt was outside the configured attendance window: <strong>{windowState.range || 'not available'}</strong>. The QR identity result is shown separately above. Ask Admin / S1 to check the selected session or select the correct session. The scanner will not bypass the attendance time rule.</p>}
         {result.offline && <p className="scan-verification-guidance">This scan is saved on this device. It is not part of the central attendance register until the server accepts synchronization.</p>}
         {result.cadet && <div className="scan-verification-person">
           {result.photoPath && !photoLoadFailed ? <img src={resolveCadetPhotoUrl(result.photoPath, result.cadet?.cadet_id)} alt={`Photo of ${result.cadet.name || result.cadet.student_id}`} onError={() => setPhotoLoadFailed(true)} /> : <div className="scan-verification-photo-fallback">{result.photoPath ? 'Photo unavailable' : 'No ID photo saved'}</div>}
           <div><span>Photo status</span><small>{photoLoadFailed ? 'Saved photo could not be loaded from the server' : result.photoPath ? 'Protected cadet photo available' : 'No ID photo saved for this cadet'}</small></div>
         </div>}
-        {result.type === 'error' && /QR code not recognized|QR token not recognized/i.test(result.message || '') && <div className="scan-qr-help"><p>Use the permanent QR code assigned to this cadet. Scanning never refreshes or replaces a QR token. If the card is damaged or the code is not recognized, ask Admin / S1 to verify the cadet record.</p>{canManageCadets && <button type="button" className="btn btn-secondary btn-sm" onClick={() => { stopCamera(); goto?.('cadets'); }}>Open Cadets to view permanent QR</button>}</div>}
+        {result.type === 'error' && /QR code not recognized|QR token not recognized/i.test(result.message || '') && <div className="scan-qr-help"><p>Use the permanent QR code assigned to this cadet. Scanning never refreshes or replaces a QR token. If the card is damaged or the code is not recognized, ask Admin / S1 to verify the cadet record.</p>{canManageCadets && <button type="button" className="btn btn-secondary btn-sm" onClick={() => { stopCamera(); goto?.('cadets'); }}>Open Cadets to view permanent QR</button>}</div>}</>}
       </section>}
 
       <div className="split station">
@@ -579,15 +597,15 @@ export default function Scanner({ notify, handleError, goto, canManageCadets = f
                 <option value="IN">Record IN</option>
                 <option value="OUT">Record OUT</option>
               </select>
-              <p className="field-help">Select IN when cadets arrive and OUT when they leave. The scanner will not automatically change the direction.</p>
+              <p className="field-help">Each cadet may record one IN and one OUT per session. Select IN for arrival and OUT for departure. Duplicate or out-of-order scans are rejected.</p>
             </div>
 
             {cameraOn ? (
               <div className="camera tac-scanner-frame">
                 <video ref={videoRef} muted playsInline autoPlay />
                 <span className="tac-scanner-laser" aria-hidden="true" />
-                <p className="field-help" style={{ margin: '8px 0' }}>Automatic scanning is active. Keep the selected IN or OUT mode correct. The scanner will not switch direction by itself.</p>
-                <button type="button" className="btn btn-secondary btn-block" onClick={stopCamera}>Stop camera</button>
+                <p className="field-help" style={{ margin: '8px 0' }}>Automatic scanning is active. Keep the selected IN or OUT mode correct. Each cadet gets one IN and one OUT per session.</p>
+                <div className="row-actions"><button type="button" className="btn btn-secondary btn-block" onClick={switchCamera}>Switch camera</button><button type="button" className="btn btn-secondary btn-block" onClick={stopCamera}>Stop camera</button></div>
               </div>
             ) : (
               <button type="button" className="btn btn-secondary btn-block" onClick={startCamera} disabled={cameraStarting}>
@@ -600,8 +618,9 @@ export default function Scanner({ notify, handleError, goto, canManageCadets = f
             <form onSubmit={onSubmit} className="scan-form">
               <div className="field">
                 <label htmlFor="code">QR code value</label>
-                <input id="code" value={code} onChange={(event) => setCode(event.target.value)} placeholder="Scan or type, then press Enter" autoComplete="off" className="mono" />
-                <p className="field-help">For a USB scanner or manual entry.</p>
+                <input id="code" ref={codeInputRef} value={code} onChange={(event) => setCode(event.target.value)} placeholder="Scan or type, then press Enter" autoComplete="off" autoCorrect="off" spellCheck={false} inputMode={attendanceOfficer&&!manualKeyboard?'none':'text'} className="mono" />
+                <p className="field-help">For USB/Bluetooth keyboard-mode scanners or manual entry. Tablet keyboard is suppressed during HID scanning.</p>
+                {attendanceOfficer && <button type="button" className="btn btn-quiet btn-sm" onClick={()=>{setManualKeyboard(v=>!v);requestAnimationFrame(()=>codeInputRef.current?.focus?.({preventScroll:true}));}}>{manualKeyboard?'Use HID scanner mode':'Type manually'}</button>}
               </div>
               <button className="btn btn-primary btn-block" disabled={!scheduleId}>Record {mode}</button>
             </form>
@@ -632,7 +651,7 @@ export default function Scanner({ notify, handleError, goto, canManageCadets = f
                 <tr><th>Cadet</th><th>Status</th><th>Last IN or OUT</th><th className="num">Events</th>{!attendanceOfficer && <><th>Log by hand</th><th>Set status</th></>}</tr>
               </thead>
               <tbody>
-                {roster.length === 0 && <tr><td colSpan={attendanceOfficer ? 4 : 6}><Empty title="No cadets expected for this activity">Pick another activity, or assign cadets to this platoon.</Empty></td></tr>}
+                {roster.length === 0 && <tr><td colSpan={attendanceOfficer ? 4 : 6}><Empty title="No cadets expected for this activity">{Number(current?.roster_count || 0) === 0 ? 'The selected session currently has zero eligible cadets in its saved roster. Admin / S1 should check the session platoon selection and the cadets’ active platoon assignments, then reopen or update the session roster.' : 'The session reports eligible cadets, but none were returned to this attendance station. Refresh the page and ask Admin / S1 to check the saved roster and assigned platoon.'}</Empty></td></tr>}
                 {roster.map((r) => (
                   <tr key={r.cadet_id}>
                     <td data-label="Cadet" data-card-wide><span className="primary">{r.last_name}, {r.first_name}</span><span className="secondary"><span className="mono">{r.student_id}</span>{r.platoon_name ? `, ${r.formation_name || 'General'} / ${r.platoon_name}` : ''}</span></td>
