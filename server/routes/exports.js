@@ -278,6 +278,7 @@ function worksheetXml(rows, printable = false) {
     : '';
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    (printable ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : '') +
     '<dimension ref="A1:' + lastCell + '"/>' +
     '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
     '<sheetFormatPr defaultRowHeight="18"/>' +
