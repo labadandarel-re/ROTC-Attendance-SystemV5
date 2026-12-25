@@ -36,7 +36,7 @@ export async function handleReports(req,res,url,user) {
     'c.cadet_number AS student_id,c.first_name,c.last_name,c.course,c.year_level,'+
     'p.name AS platoon_name,f.name AS formation_name,s.title AS activity_name,'+
     's.session_date AS training_date,TO_CHAR(s.starts_at AT TIME ZONE \'Asia/Manila\',\'HH24:MI:SS\') AS start_time,'+
-    "TO_CHAR((SELECT MIN(e.occurred_at) FROM attendance_events e WHERE e.session_id=a.session_id AND e.cadet_id=a.cadet_id AND e.source='QR') AT TIME ZONE 'Asia/Manila','HH12:MI AM') AS qr_time "+
+    "TO_CHAR((SELECT MIN(e.occurred_at) FROM attendance_events e WHERE e.session_id=a.session_id AND e.cadet_id=a.cadet_id AND UPPER(e.source) LIKE '%QR%') AT TIME ZONE 'Asia/Manila','HH12:MI AM') AS qr_time "+
     'FROM attendance a JOIN cadets c ON c.id=a.cadet_id JOIN training_sessions s ON s.id=a.session_id '+
     'LEFT JOIN session_roster sr ON sr.session_id=a.session_id AND sr.cadet_id=a.cadet_id '+
     'LEFT JOIN platoons p ON p.id=sr.platoon_id_at_session LEFT JOIN formations f ON f.id=sr.formation_id_at_session '+
@@ -53,7 +53,7 @@ export async function handleReports(req,res,url,user) {
     const csvCell=value=>{const text=String(value??'').replace(/[\u0000-\u0008\u000B\u000C-\u001F\uFFFE\uFFFF]/g,'');const safe=/^[\u0000-\u0020]*[=+@-]/.test(text) ? "'"+text : text;return '"'+safe.replace(/"/g,'""')+'"';};
     const lines=[headers,...data.map((row,index)=>[
       index+1,row.student_id,[row.last_name,row.first_name].filter(Boolean).join(', '),
-      [row.course,row.year_level].filter(Boolean).join(' / '),row.qr_time,row.first_in_at,row.last_out_at,
+      [row.course,row.year_level].filter(Boolean).join(' / '),(row.qr_time || (String(row.method || '').toLowerCase() === 'qr' ? row.first_in_at : '')),row.first_in_at,row.last_out_at,
       row.status,row.activity_name,row.training_date,row.platoon_name,
     ])].map(line=>line.map(csvCell).join(',')).join('\r\n');
     return {__download:{filename:'ADSSU-ROTC-Attendance.csv',contentType:'text/csv; charset=utf-8',content:'\uFEFF'+lines}};
