@@ -41,17 +41,17 @@ export async function handleEarlyDepartures(req, res, url, user, body) {
     if (user.role === 'cadet') {
       if (!user.cadet_id) throw new ApiError('Your account is not linked to a cadet record.',403);
       params.push(user.cadet_id);
-      where.push(`a.cadet_id::text=${params.length}::text`);
+      where.push(`a.cadet_id::text=$${params.length}::text`);
     } else if (user.role === 'attendance_officer') {
       const platoonId = requireOfficerPlatoon(user);
       params.push(platoonId);
-      where.push(`sr.platoon_id_at_session::text=${params.length}::text`);
+      where.push(`sr.platoon_id_at_session::text=$${params.length}::text`);
     }
     if (user.role === 'admin' || user.role === 'attendance_officer') {
       const filter = String(url.searchParams.get('status') || '').trim().toLowerCase();
       if (REQUEST_STATUSES.includes(filter)) {
         params.push(filter);
-        where.push(`r.status::text=${params.length}::text`);
+        where.push(`r.status::text=$${params.length}::text`);
       }
     }
 
