@@ -221,6 +221,16 @@ export function createFormationDocx(schedule, groups) {
   ]);
 }
 
+export function createDocx(title, subtitle, rows) {
+  const groupRows = (Array.isArray(rows) ? rows : []).map(row => ({
+    student_id: row[1], cadet_name: row[2], platoon_name: row[3], course: row[4],
+    year_level: '', qr_time: row[6] || '', time_in: row[6] || '', time_out: row[7] || '',
+    export_status: row[5] || 'Not Recorded',
+  }));
+  return createFormationDocx({ title, session_date: '', location: subtitle || '', starts_at: null, ends_at: null },
+    [{ name: 'ALL CADETS', rows: groupRows }]);
+}
+
 function safeSheetName(value, used) {
   const base = String(value || 'Unassigned')
     .replace(/[:\\/?*\[\]]/g, ' ')
