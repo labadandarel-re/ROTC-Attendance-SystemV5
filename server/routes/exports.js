@@ -326,35 +326,46 @@ export function createXlsx(sheets) {
 
 async function exportRows(sessionId) {
   const sessionResult = await query(
-    'SELECT id,title,session_date,activity_type,location FROM training_sessions WHERE id=$1 LIMIT 1',
+    "SELECT id,title,session_date,activity_type,location,starts_at,ends_at FROM training_sessions WHERE id=$1 LIMIT 1",
     [sessionId],
   );
   const session = sessionResult.rows[0];
   if (!session) throw new ApiError('Training session not found.',404);
   const result = await query(
-    "SELECT c.cadet_number AS student_id,c.first_name,c.middle_name,c.last_name," +
+    "SELECT c.cadet_number AS student_id,c.first_name,c.middle_name,c.last_name,c.course,c.year_level," +
     "COALESCE(p.name,'Unassigned') AS platoon_name,COALESCE(f.name,'General') AS formation_name," +
     "COALESCE(a.status,'not_recorded') AS status," +
     "TO_CHAR(a.first_in_at AT TIME ZONE 'Asia/Manila','HH12:MI AM') AS time_in," +
-    "TO_CHAR(a.last_out_at AT TIME ZONE 'Asia/Manila','HH12:MI AM') AS time_out " +
+    "TO_CHAR(a.last_out_at AT TIME ZONE 'Asia/Manila','HH12:MI AM') AS time_out," +
+    "TO_CHAR(qr.first_qr_at AT TIME ZONE 'Asia/Manila','HH12:MI AM') AS qr_time " +
     "FROM session_roster sr JOIN cadets c ON c.id=sr.cadet_id " +
     "LEFT JOIN platoons p ON p.id=sr.platoon_id_at_session " +
     "LEFT JOIN formations f ON f.id=sr.formation_id_at_session " +
     "LEFT JOIN attendance a ON a.session_id=sr.session_id AND a.cadet_id=sr.cadet_id " +
+    "LEFT JOIN LATERAL (SELECT MIN(e.occurred_at) AS first_qr_at FROM attendance_events e " +
+    "WHERE e.session_id=sr.session_id AND e.cadet_id=sr.cadet_id AND e.source='QR') qr ON TRUE " +
     "WHERE sr.session_id=$1 AND sr.eligibility='eligible' " +
     "ORDER BY f.name NULLS FIRST,p.name NULLS FIRST,c.last_name,c.first_name",
     [sessionId],
   );
-  const rows = result.rows.map((row,index) => [
-    String(index+1),row.student_id,
-    [row.first_name,row.middle_name,row.last_name].filter(Boolean).join(' '),
-    row.platoon_name,row.formation_name,
-    row.status==='not_recorded'?'Not Recorded':statusLabel(row.status),
-    row.time_in || '',row.time_out || '',
+  const records = result.rows.map(row => {
+    const status = row.status === 'not_recorded' ? 'Not Recorded' : statusLabel(row.status);
+    return { ...row, export_status: status, cadet_name: [row.last_name,row.first_name,row.middle_name].filter(Boolean).join(', '),
+      qr_time: row.qr_time || '', time_in: row.time_in || '', time_out: row.time_out || '' };
+  });
+  const grouped = new Map();
+  for (const row of records) {
+    const name = String(row.platoon_name || 'Unassigned');
+    if (!grouped.has(name)) grouped.set(name, []);
+    grouped.get(name).push(row);
+  }
+  const groups = [...grouped.entries()].map(([name, rows]) => ({ name, rows }));
+  const flatRows = records.map((row,index)=>[
+    String(index+1),row.student_id,row.cadet_name,row.course,row.year_level,row.platoon_name,
+    row.formation_name,row.qr_time,row.time_in,row.time_out,row.export_status,
   ]);
-  return {session,rows};
+  return { session, rows: flatRows, records, groups };
 }
-
 export async function handleAttendanceExport(req,res,url,user) {
   requireRole(user,['admin']);
   if ((req.method || 'GET') !== 'GET') throw new ApiError('Attendance exports use GET.',405);
