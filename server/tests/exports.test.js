@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createDocx, createXlsx, csvEscape, spreadsheetSafe, xmlEscape } from '../routes/exports.js';
+import { createDocx, createFormationDocx, createXlsx, csvEscape, spreadsheetSafe, xmlEscape } from '../routes/exports.js';
 
 test('removes XML 1.0 forbidden control characters and escapes markup', () => {
   assert.equal(xmlEscape('Cadet\u0001 & <ID>'), 'Cadet &amp; &lt;ID&gt;');
@@ -46,4 +46,26 @@ test('XLSX sheet names are made safe and unique', () => {
     { name: 'Alpha:Platoon', rows: [['Name']] },
   ]);
   assert.ok(file.length > 600);
+});
+
+test('builds the official landscape ADSSU Word formation record with embedded seal', () => {
+  const file = createFormationDocx(
+    { title: 'Formation II', session_date: '2026-12-25', location: 'ADSSU Oval', starts_at: '2026-12-25T00:00:00+08:00', ends_at: '2026-12-25T09:00:00+08:00' },
+    [{ name: 'Medics', rows: [{ student_id: 'SAMPLE-0001', cadet_name: 'Sample Cadet', course: 'BSIT', year_level: '2', qr_time: '07:58 AM', time_in: '08:00 AM', time_out: '09:00 AM', export_status: 'Present' }] }],
+  );
+  assert.equal(file.subarray(0, 4).toString('hex'), '504b0304');
+  const archive = file.toString('latin1');
+  assert.ok(archive.includes('word/media/adssu-rotc-logo-export.png'));
+  assert.ok(file.length > 10000);
+});
+
+test('includes workbook styles and printable landscape platoon sheet support', () => {
+  const file = createXlsx([{ name: 'Medics Platoon', printable: true, rows: [
+    ['AGUSAN DEL SUR STATE UNIVERSITY'], ['ADSSU ROTC'], ['FORMATION ATTENDANCE SHEET'],
+    ['Medics Platoon'], ['No.','Student ID','Cadet Name','Course / Year','QR Time Recorded','IN Time','OUT Time','Status'],
+    ['1','SAMPLE-0001','Sample Cadet','BSIT / 2','07:58 AM','08:00 AM','09:00 AM','Present'],
+  ] }]);
+  const archive = file.toString('latin1');
+  assert.ok(archive.includes('xl/styles.xml'));
+  assert.ok(archive.includes('xl/worksheets/sheet1.xml'));
 });
