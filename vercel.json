@@ -6,9 +6,7 @@
   "functions": {
     "api/[...path].js": {
       "maxDuration": 60,
-      "includeFiles": [
-        "rotc/adssu-rotc-logo-export.png"
-      ]
+      "includeFiles": "rotc/adssu-rotc-logo-export.png"
     }
   },
   "rewrites": [
