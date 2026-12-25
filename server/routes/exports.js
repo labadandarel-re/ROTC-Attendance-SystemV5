@@ -350,7 +350,7 @@ async function exportRows(sessionId) {
   const result = await query(
     "SELECT c.cadet_number AS student_id,c.first_name,c.middle_name,c.last_name,c.course,c.year_level," +
     "COALESCE(p.name,'Unassigned') AS platoon_name,COALESCE(f.name,'General') AS formation_name," +
-    "COALESCE(a.status,'not_recorded') AS status," +
+    "COALESCE(a.status,'not_recorded') AS status,a.method," +
     "TO_CHAR(a.first_in_at AT TIME ZONE 'Asia/Manila','HH12:MI AM') AS time_in," +
     "TO_CHAR(a.last_out_at AT TIME ZONE 'Asia/Manila','HH12:MI AM') AS time_out," +
     "TO_CHAR(qr.first_qr_at AT TIME ZONE 'Asia/Manila','HH12:MI AM') AS qr_time " +
@@ -359,7 +359,7 @@ async function exportRows(sessionId) {
     "LEFT JOIN formations f ON f.id=sr.formation_id_at_session " +
     "LEFT JOIN attendance a ON a.session_id=sr.session_id AND a.cadet_id=sr.cadet_id " +
     "LEFT JOIN LATERAL (SELECT MIN(e.occurred_at) AS first_qr_at FROM attendance_events e " +
-    "WHERE e.session_id=sr.session_id AND e.cadet_id=sr.cadet_id AND e.source='QR') qr ON TRUE " +
+    "WHERE e.session_id=sr.session_id AND e.cadet_id=sr.cadet_id AND UPPER(e.source) LIKE '%QR%') qr ON TRUE " +
     "WHERE sr.session_id=$1 AND sr.eligibility='eligible' " +
     "ORDER BY f.name NULLS FIRST,p.name NULLS FIRST,c.last_name,c.first_name",
     [sessionId],
@@ -367,7 +367,7 @@ async function exportRows(sessionId) {
   const records = result.rows.map(row => {
     const status = row.status === 'not_recorded' ? 'Not Recorded' : statusLabel(row.status);
     return { ...row, export_status: status, cadet_name: [row.last_name,row.first_name,row.middle_name].filter(Boolean).join(', '),
-      qr_time: row.qr_time || '', time_in: row.time_in || '', time_out: row.time_out || '' };
+      qr_time: row.qr_time || (String(row.method || '').toLowerCase() === 'qr' ? (row.time_in || '') : ''), time_in: row.time_in || '', time_out: row.time_out || '' };
   });
   const grouped = new Map();
   for (const row of records) {
